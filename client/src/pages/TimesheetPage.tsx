@@ -316,9 +316,9 @@ export default function TimesheetPage() {
     { user: TimesheetUser; entries: TimesheetEntry[] }[]
   >([]);
 
-  // Saisie possible seulement sur sa propre feuille, pour un compte qui a un
-  // pointage ; les autres comptes consultent et exportent.
-  const isMine = canEdit && viewedUser === me;
+  // Tout utilisateur connecté saisit et modifie les journées des comptes
+  // ayant un pointage (la liste `users`).
+  const editable = canEdit && users.some((u) => u.id === viewedUser);
   const viewedName = users.find((u) => u.id === (viewedUser || me))?.name ?? "";
 
   useEffect(() => {
@@ -329,9 +329,12 @@ export default function TimesheetPage() {
         setUsers(res.users);
         setViewedUser(
           (current) =>
-            current || (res.canEdit ? res.me : (res.users[0]?.id ?? "")),
+            current ||
+            (res.users.some((u) => u.id === res.me)
+              ? res.me
+              : (res.users[0]?.id ?? "")),
         );
-        if (!res.canEdit && res.users.length === 0) setLoading(false);
+        if (res.users.length === 0) setLoading(false);
       })
       .catch((error) => {
         setLoadError(
@@ -439,7 +442,8 @@ export default function TimesheetPage() {
           : "/api/timesheet/entries",
         {
           method: editing ? "PUT" : "POST",
-          body: JSON.stringify(payload),
+          // Création : journée du compte affiché (ignoré en modification).
+          body: JSON.stringify({ ...payload, user_id: viewedUser }),
         },
       );
       resetForm();
@@ -526,18 +530,16 @@ export default function TimesheetPage() {
                   <h2>
                     {editing
                       ? `Modifier le ${formatDayLabel(editing.date)}`
-                      : isMine
-                        ? "Nouvelle journée"
-                        : "Saisie"}
+                      : "Nouvelle journée"}
                   </h2>
                   <span className="ts-subtitle">
-                    {isMine
-                      ? "Horaires du matin et de l'après-midi"
-                      : "Lecture seule"}
+                    {viewedName
+                      ? `Heures de ${viewedName}`
+                      : "Horaires du matin et de l'après-midi"}
                   </span>
                 </div>
               </div>
-              {isMine ? (
+              {editable ? (
                 <EntryForm
                   key={formKey}
                   editing={editing}
@@ -547,17 +549,7 @@ export default function TimesheetPage() {
                   onCancel={resetForm}
                 />
               ) : (
-                <div className="ts-empty">
-                  Vous consultez les heures de <strong>{viewedName}</strong>{" "}
-                  (lecture seule).{" "}
-                  <button
-                    type="button"
-                    className="ts-link"
-                    onClick={() => setViewedUser(me)}
-                  >
-                    Revenir à mes heures
-                  </button>
-                </div>
+                <div className="ts-empty">Aucun compte avec pointage.</div>
               )}
             </section>
           )}
@@ -588,7 +580,7 @@ export default function TimesheetPage() {
                   value={viewedUser}
                   onChange={(e) => {
                     setViewedUser(e.target.value);
-                    setEditing(null);
+                    resetForm();
                     setConfirmDelete(null);
                   }}
                   aria-label="Utilisateur"
@@ -659,7 +651,7 @@ export default function TimesheetPage() {
                       <th colSpan={3}>Matin</th>
                       <th colSpan={3}>Après-midi</th>
                       <th rowSpan={2}>Total</th>
-                      {isMine && <th rowSpan={2} aria-label="Actions" />}
+                      {editable && <th rowSpan={2} aria-label="Actions" />}
                     </tr>
                     <tr>
                       <th>Horaires</th>
@@ -723,7 +715,7 @@ export default function TimesheetPage() {
                           >
                             {formatDuration(morning + afternoon)}
                           </td>
-                          {isMine && (
+                          {editable && (
                             <td className="ts-actions">
                               {confirmDelete === entry.id ? (
                                 <>
@@ -774,7 +766,7 @@ export default function TimesheetPage() {
                       <td className="ts-num ts-day-total">
                         {formatDuration(stats.total)}
                       </td>
-                      {isMine && <td />}
+                      {editable && <td />}
                     </tr>
                   </tfoot>
                 </table>
