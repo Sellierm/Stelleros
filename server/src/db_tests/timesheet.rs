@@ -206,7 +206,7 @@ async fn pointage_autres_utilisateurs(pool: MySqlPool) {
     let res = app.get("/api/timesheet/users", &cookie).await;
     assert_eq!(res.body["users"].as_array().unwrap().len(), 2);
 
-    // …mais pas modifiable.
+    // …et modifiable par tout utilisateur connecté.
     let res = app
         .request(
             Method::PUT,
@@ -215,7 +215,22 @@ async fn pointage_autres_utilisateurs(pool: MySqlPool) {
             Some(day("2026-07-10")),
         )
         .await;
-    assert_eq!(res.status, StatusCode::FORBIDDEN);
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text);
+    let res = app.get("/api/timesheet/entries?user=u2", &cookie).await;
+    assert_eq!(res.body[0]["morning_tasks"], "labour");
+    assert_eq!(res.body[0]["user_id"], "u2");
+
+    let mut body = day("2026-07-11");
+    body["user_id"] = json!("u2");
+    let res = create(&app, &cookie, body).await;
+    assert_eq!(res.status, StatusCode::CREATED, "{}", res.text);
+    let owner: String =
+        sqlx::query_scalar("SELECT user_id FROM timesheet_entries WHERE date = '2026-07-11'")
+            .fetch_one(app.pool())
+            .await
+            .unwrap();
+    assert_eq!(owner, "u2");
+
     let res = app
         .request(
             Method::DELETE,
@@ -224,7 +239,7 @@ async fn pointage_autres_utilisateurs(pool: MySqlPool) {
             None,
         )
         .await;
-    assert_eq!(res.status, StatusCode::FORBIDDEN);
+    assert_eq!(res.status, StatusCode::OK);
     let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM timesheet_entries")
         .fetch_one(app.pool())
         .await
@@ -318,8 +333,8 @@ async fn pointage_apres_minuit(pool: MySqlPool) {
     assert_eq!(res.status, StatusCode::OK);
 }
 
-/// Compte connecté sans pointage (ex. les parents) : consultation et export
-/// des comptes ayant un pointage, aucune saisie.
+/// Compte connecté sans pointage (ex. les parents) : consultation, export et
+/// saisie des journées des comptes ayant un pointage, rien d'autre.
 #[sqlx::test]
 #[ignore = "nécessite DATABASE_URL"]
 async fn pointage_compte_sans_pointage(pool: MySqlPool) {
@@ -335,7 +350,7 @@ async fn pointage_compte_sans_pointage(pool: MySqlPool) {
 
     let res = app.get("/api/timesheet/users", &cookie).await;
     assert_eq!(res.status, StatusCode::OK);
-    assert_eq!(res.body["canEdit"], false);
+    assert_eq!(res.body["canEdit"], true);
     assert_eq!(
         res.body["users"],
         json!([{ "id": "u2", "name": "Saisonnier" }])
@@ -357,11 +372,49 @@ async fn pointage_compte_sans_pointage(pool: MySqlPool) {
         assert_eq!(res.status, StatusCode::NOT_FOUND, "{uri}");
     }
 
+    // Pas de saisie pour soi ni pour un autre compte sans pointage…
     let res = create(&app, &cookie, day("2026-04-13")).await;
-    assert_eq!(res.status, StatusCode::FORBIDDEN);
+    assert_eq!(res.status, StatusCode::NOT_FOUND);
+    let mut body = day("2026-04-13");
+    body["user_id"] = json!("u3");
+    let res = create(&app, &cookie, body).await;
+    assert_eq!(res.status, StatusCode::NOT_FOUND);
     let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM timesheet_entries")
         .fetch_one(app.pool())
         .await
         .unwrap();
     assert_eq!(count, 1);
+
+    // …ni modification d'une journée d'un compte sans pointage…
+    let orphan = sqlx::query(
+        "INSERT INTO timesheet_entries (user_id, date, morning_start, morning_end) VALUES ('u3', '2026-04-14', '08:00', '12:00')",
+    )
+    .execute(app.pool())
+    .await
+    .expect("journée u3")
+    .last_insert_id();
+    let res = app
+        .request(
+            Method::PUT,
+            &format!("/api/timesheet/entries/{orphan}"),
+            Some(&cookie),
+            Some(day("2026-04-14")),
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::FORBIDDEN);
+    let res = app
+        .request(
+            Method::DELETE,
+            &format!("/api/timesheet/entries/{orphan}"),
+            Some(&cookie),
+            None,
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::FORBIDDEN);
+
+    // …mais saisie pour un compte qui en a un.
+    let mut body = day("2026-04-13");
+    body["user_id"] = json!("u2");
+    let res = create(&app, &cookie, body).await;
+    assert_eq!(res.status, StatusCode::CREATED, "{}", res.text);
 }
