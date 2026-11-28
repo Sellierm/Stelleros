@@ -3,8 +3,9 @@
 //! Une journée par utilisateur et par date, en deux demi-journées (matin,
 //! après-midi) avec leurs horaires et les travaux effectués. Seuls les
 //! utilisateurs listés dans `TIMESHEET_USERS` (tous si la liste est vide) ont
-//! un pointage : chacun saisit et modifie ses propres journées. Tout utilisateur connecté peut consulter
-//! et exporter leurs journées (export Excel au format de la feuille d'heures).
+//! un pointage. Tout utilisateur connecté peut consulter, exporter (export
+//! Excel au format de la feuille d'heures), saisir, modifier et supprimer
+//! leurs journées.
 //!
 //! Une demi-journée cochée « x2 » compte double dans les totaux (horaires
 //! inchangés).
@@ -146,6 +147,9 @@ impl EntryRow {
 #[derive(Deserialize, Default)]
 #[serde(default)]
 pub struct EntryInput {
+    /// Compte dont c'est la journée (création seulement) ; par défaut le
+    /// compte connecté.
+    pub user_id: Option<String>,
     pub date: Option<String>,
     pub morning_start: Option<String>,
     pub morning_end: Option<String>,
@@ -254,12 +258,14 @@ pub fn validate(input: &EntryInput) -> Result<Day, String> {
     })
 }
 
-/// Lit et valide le corps JSON d'une journée (400 avec message sinon).
-async fn read_day(headers: &HeaderMap, body: Body) -> Result<Day, Response> {
+/// Lit et valide le corps JSON d'une journée (400 avec message sinon) ;
+/// renvoie aussi le compte visé (`user_id`) s'il est indiqué.
+async fn read_day(headers: &HeaderMap, body: Body) -> Result<(Day, Option<String>), Response> {
     let body = read_body(headers, body).await?;
     let input: EntryInput = serde_json::from_value(body)
         .map_err(|_| fail(StatusCode::BAD_REQUEST, "Données invalides"))?;
-    validate(&input).map_err(|msg| fail(StatusCode::BAD_REQUEST, &msg))
+    let day = validate(&input).map_err(|msg| fail(StatusCode::BAD_REQUEST, &msg))?;
+    Ok((day, non_empty(&input.user_id).map(str::to_string)))
 }
 
 // ── Paramètres de consultation ────────────────────────────────────────────
@@ -371,18 +377,6 @@ async fn require_worker(state: &AppState, user_id: &str) -> Result<String, Respo
     }
 }
 
-/// Saisie et modification : réservées aux comptes ayant un pointage.
-fn require_own_timesheet(state: &AppState, me: &crate::auth::AuthUser) -> Result<(), Response> {
-    if is_worker(state, me.username.as_deref()) {
-        Ok(())
-    } else {
-        Err(fail(
-            StatusCode::FORBIDDEN,
-            "Ce compte n'a pas de pointage des heures",
-        ))
-    }
-}
-
 fn server_error(err: sqlx::Error, label: &str, message: &str) -> Response {
     eprintln!("{label}: {err}");
     fail(StatusCode::INTERNAL_SERVER_ERROR, message)
@@ -390,8 +384,9 @@ fn server_error(err: sqlx::Error, label: &str, message: &str) -> Response {
 
 // ── Handlers ──────────────────────────────────────────────────────────────
 
-/// `GET /api/timesheet/users` : utilisateur connecté, s'il peut saisir ses
-/// heures, et comptes ayant un pointage.
+/// `GET /api/timesheet/users` : utilisateur connecté, comptes ayant un
+/// pointage, et si la saisie est possible (au moins un compte avec pointage :
+/// tout utilisateur connecté peut saisir leurs journées).
 pub async fn list_users(State(state): State<AppState>, headers: HeaderMap) -> Response {
     let me = match require_user(&state, &headers).await {
         Ok(user) => user,
@@ -402,7 +397,7 @@ pub async fn list_users(State(state): State<AppState>, headers: HeaderMap) -> Re
             StatusCode::OK,
             json!({
                 "me": me.id,
-                "canEdit": is_worker(&state, me.username.as_deref()),
+                "canEdit": !rows.is_empty(),
                 "users": rows
                     .into_iter()
                     .map(|(id, name)| json!({ "id": id, "name": name }))
@@ -466,7 +461,8 @@ fn bind_day<'q>(
         .bind(a.is_some_and(|h| h.double))
 }
 
-/// `POST /api/timesheet/entries` : journée de l'utilisateur connecté.
+/// `POST /api/timesheet/entries` : journée du compte `user_id` (par défaut
+/// l'utilisateur connecté), qui doit avoir un pointage.
 pub async fn create_entry(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -476,13 +472,14 @@ pub async fn create_entry(
         Ok(user) => user,
         Err(res) => return res,
     };
-    if let Err(res) = require_own_timesheet(&state, &me) {
-        return res;
-    }
-    let day = match read_day(&headers, body).await {
-        Ok(day) => day,
+    let (day, user_id) = match read_day(&headers, body).await {
+        Ok(read) => read,
         Err(res) => return res,
     };
+    let user_id = user_id.unwrap_or(me.id);
+    if let Err(res) = require_worker(&state, &user_id).await {
+        return res;
+    }
     let query = sqlx::query(
         "INSERT INTO timesheet_entries
            (date, morning_start, morning_end, morning_tasks, morning_double,
@@ -490,7 +487,7 @@ pub async fn create_entry(
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     );
     match bind_day(query, &day)
-        .bind(&me.id)
+        .bind(&user_id)
         .execute(&state.pool)
         .await
     {
@@ -502,22 +499,27 @@ pub async fn create_entry(
     }
 }
 
-/// Vérifie que la journée existe et appartient à l'utilisateur connecté.
-async fn owned_entry(state: &AppState, id: i32, user_id: &str) -> Result<(), Response> {
+/// Vérifie que la journée existe et appartient à un compte ayant un
+/// pointage ; renvoie ce compte.
+async fn worker_entry(state: &AppState, id: i32) -> Result<String, Response> {
     let owner: Option<String> =
         sqlx::query_scalar("SELECT user_id FROM timesheet_entries WHERE id = ?")
             .bind(id)
             .fetch_optional(&state.pool)
             .await
             .map_err(|err| server_error(err, "Erreur lecture pointage", "Erreur de lecture"))?;
-    match owner {
-        None => Err(fail(StatusCode::NOT_FOUND, "Journée introuvable")),
-        Some(owner) if owner != user_id => Err(fail(
+    let owner = owner.ok_or_else(|| fail(StatusCode::NOT_FOUND, "Journée introuvable"))?;
+    if worker_label(state, &owner)
+        .await
+        .map_err(|err| server_error(err, "Erreur lecture utilisateur", "Erreur de lecture"))?
+        .is_none()
+    {
+        return Err(fail(
             StatusCode::FORBIDDEN,
-            "Seules vos propres journées sont modifiables",
-        )),
-        Some(_) => Ok(()),
+            "Cette journée n'est pas modifiable",
+        ));
     }
+    Ok(owner)
 }
 
 /// `PUT /api/timesheet/entries/{id}`
@@ -527,20 +529,18 @@ pub async fn update_entry(
     headers: HeaderMap,
     body: Body,
 ) -> Response {
-    let me = match require_user(&state, &headers).await {
-        Ok(user) => user,
-        Err(res) => return res,
-    };
-    if let Err(res) = require_own_timesheet(&state, &me) {
+    if let Err(res) = require_user(&state, &headers).await {
         return res;
     }
-    let day = match read_day(&headers, body).await {
-        Ok(day) => day,
+    // Le compte d'une journée existante ne change pas (`user_id` ignoré).
+    let (day, _) = match read_day(&headers, body).await {
+        Ok(read) => read,
         Err(res) => return res,
     };
-    if let Err(res) = owned_entry(&state, id, &me.id).await {
-        return res;
-    }
+    let owner = match worker_entry(&state, id).await {
+        Ok(owner) => owner,
+        Err(res) => return res,
+    };
     let query = sqlx::query(
         "UPDATE timesheet_entries SET
            date = ?, morning_start = ?, morning_end = ?, morning_tasks = ?, morning_double = ?,
@@ -549,7 +549,7 @@ pub async fn update_entry(
     );
     match bind_day(query, &day)
         .bind(id)
-        .bind(&me.id)
+        .bind(&owner)
         .execute(&state.pool)
         .await
     {
@@ -564,19 +564,16 @@ pub async fn delete_entry(
     Path(id): Path<i32>,
     headers: HeaderMap,
 ) -> Response {
-    let me = match require_user(&state, &headers).await {
-        Ok(user) => user,
+    if let Err(res) = require_user(&state, &headers).await {
+        return res;
+    }
+    let owner = match worker_entry(&state, id).await {
+        Ok(owner) => owner,
         Err(res) => return res,
     };
-    if let Err(res) = require_own_timesheet(&state, &me) {
-        return res;
-    }
-    if let Err(res) = owned_entry(&state, id, &me.id).await {
-        return res;
-    }
     match sqlx::query("DELETE FROM timesheet_entries WHERE id = ? AND user_id = ?")
         .bind(id)
-        .bind(&me.id)
+        .bind(&owner)
         .execute(&state.pool)
         .await
     {

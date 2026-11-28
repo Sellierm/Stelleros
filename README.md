@@ -230,15 +230,14 @@ environment. Do not use the obsolete schema in which
 The **Pointage** page (`/pointage`) records working hours: one day per user
 and date, split into a morning and an afternoon (start, end, work done). Only
 the accounts listed in `TIMESHEET_USERS` (every account when unset) have a
-timesheet; each of them
-creates and edits only their own days. Every signed-in user can view and
-export those timesheets (read-only).
+timesheet. Every signed-in user can view, export, create, edit and delete
+the days of those timesheets.
 
 ```text
 GET    /api/timesheet/users                       → { me, canEdit, users: [{ id, name }] }
 GET    /api/timesheet/entries?user=&from=&to=     → days of a user (default: me)
-POST   /api/timesheet/entries                     → new day (409 if the date exists)
-PUT    /api/timesheet/entries/{id}                → own days only (403 otherwise)
+POST   /api/timesheet/entries                     → new day of `user_id` (default: me; 409 if the date exists)
+PUT    /api/timesheet/entries/{id}                → any timesheet day (403 for an account without timesheet)
 DELETE /api/timesheet/entries/{id}
 GET    /api/timesheet/export?user=&from=&to=      → .xlsx
 ```

@@ -97,7 +97,8 @@ export interface TimesheetUser {
 
 export interface TimesheetUsersResponse {
   me: string;
-  // Le compte connecté a-t-il un pointage (TIMESHEET_USERS) ?
+  // Saisie possible : au moins un compte a un pointage (TIMESHEET_USERS) ;
+  // tout utilisateur connecté peut alors saisir leurs journées.
   canEdit: boolean;
   users: TimesheetUser[];
 }
