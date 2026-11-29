@@ -335,9 +335,7 @@ hour; `deploy/copie-base-prod.sh` counts as a deployment.
 
 Production is watched by `deploy/surveille.sh`, run every 5 minutes from the
 same crontab: it mails `ALERTE_MAIL` once when the site stops answering
-`/api/health` (through the local Caddy) or when a GPS device has sent no
-position for `SILENCE_JOURS` days (3 by default), and once again when it
-recovers. `deploy/surveille.sh --test` sends a test mail.
+`/api/health` (through the local Caddy), and once again when it recovers. `deploy/surveille.sh --test` sends a test mail.
 
 ## GPS sender
 
