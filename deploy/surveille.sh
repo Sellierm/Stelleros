@@ -6,7 +6,7 @@
 #
 # Lancé toutes les 5 minutes par la crontab de l'utilisateur server, depuis le
 # dépôt de prod :
-#   */5 * * * * ALERTE_MAIL=… SITE_URL=https://… f=$HOME/stacks/site/app/deploy/surveille.sh; [ ! -f "$f" ] || bash "$f" >>"$HOME/stacks/site/surveillance.log" 2>&1
+#   */5 * * * * export ALERTE_MAIL=… SITE_URL=https://…; f=$HOME/stacks/site/app/deploy/surveille.sh; [ ! -f "$f" ] || bash "$f" >>"$HOME/stacks/site/surveillance.log" 2>&1
 #
 # Variables :
 #   ALERTE_MAIL     destinataire (sans elle : alertes écrites dans le journal seulement)
