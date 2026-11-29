@@ -70,7 +70,8 @@ resolve=()
 if [[ $url == https://* ]]; then
   hote=${url#https://}
   hote=${hote%%/*}
-  resolve=(--resolve "$hote:443:127.0.0.1")
+  [[ $hote == *:* ]] || hote="$hote:443"
+  resolve=(--resolve "$hote:127.0.0.1")
 fi
 
 sonde() {
