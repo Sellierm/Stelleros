@@ -51,6 +51,23 @@ pub async fn get_env(State(state): State<AppState>) -> Response {
     json_response(StatusCode::OK, Value::Object(body))
 }
 
+/// `GET /api/health` — public, sans détail : 200 si le serveur répond et
+/// joint la base, 503 sinon. Sert au healthcheck Docker
+/// (`deploy/docker-compose.yml`) et à `deploy/surveille.sh`.
+pub async fn get_health(State(state): State<AppState>) -> Response {
+    let ping = sqlx::query("SELECT 1").execute(&state.pool);
+    let erreur = match tokio::time::timeout(std::time::Duration::from_secs(3), ping).await {
+        Ok(Ok(_)) => return json_response(StatusCode::OK, serde_json::json!({ "status": "ok" })),
+        Ok(Err(err)) => err.to_string(),
+        Err(_) => "pas de réponse en 3 s".to_string(),
+    };
+    eprintln!("[HEALTH] Base injoignable : {erreur}");
+    json_response(
+        StatusCode::SERVICE_UNAVAILABLE,
+        serde_json::json!({ "status": "db" }),
+    )
+}
+
 /// `GET /api/forecast`
 pub async fn get_forecast(State(state): State<AppState>, headers: HeaderMap) -> Response {
     if let Err(res) = require_user(&state, &headers).await {
