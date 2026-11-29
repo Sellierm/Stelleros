@@ -93,6 +93,7 @@ fn build_router(state: AppState, socket_layer: socketioxide::layer::SocketIoLaye
         .route("/api/auth/{*rest}", any(auth::handler))
         .route("/api/config", get(routes::get_config))
         .route("/api/env", get(routes::get_env))
+        .route("/api/health", get(routes::get_health))
         .route("/api/forecast", get(routes::get_forecast))
         .route("/api/latest-positions", get(routes::gps::latest_positions))
         .route(

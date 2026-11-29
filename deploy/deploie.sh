@@ -59,6 +59,23 @@ start
 echo "$(date -u +%FT%TZ) $tree $commit $origin" >>"$project_dir/deploiements.log"
 echo "$target = stelleros:$tree (commit $commit, image $origin)."
 
+# Attend que le healthcheck du conteneur (docker-compose.yml) le dise sain :
+# sans cela, un serveur qui démarre mais ne joint pas la base passerait pour
+# un déploiement réussi (job CI vert). Le conteneur reste en service.
+container=$(compose ps -q site-app)
+for _ in $(seq 60); do
+  health=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}aucun{{end}}' "$container")
+  [ "$health" = starting ] || break
+  sleep 2
+done
+if [ "$health" != healthy ] && [ "$health" != aucun ]; then
+  echo "site-app n'est pas sain après le déploiement (état : $health). Derniers journaux :" >&2
+  docker logs --tail 30 "$container" >&2 || true
+  echo "Retour arrière possible : app/deploy/retour-arriere.sh" >&2
+  exit 1
+fi
+echo "site-app sain."
+
 # Ménage : on garde les $keep derniers arbres déployés de chaque projet
 # (prod et préprod partagent les images : ~/stacks/site*/deploiements.log). Les dates
 # des images ne servent pas : les builds reproductibles les rendent identiques.

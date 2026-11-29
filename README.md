@@ -320,7 +320,9 @@ Deployments go through `deploy/deploie.sh`, never `docker compose up --build`:
   project's `.env`) and logged in `deploiements.log`;
 - `deploy/retour-arriere.sh` puts the previous image back in service without
   rebuilding (`--liste` shows deployments and available images). Migrations
-  must stay compatible with the previous code, as they are not rolled back.
+  must stay compatible with the previous code, as they are not rolled back;
+- it waits for the container's healthcheck (`GET /api/health`: server up and
+  database reachable) to report `healthy`, and fails otherwise.
 
 The pre-production banner comes from `ENV_LABEL` in its `server/.env`
 (`GET /api/env`), not from the build.
@@ -330,6 +332,12 @@ its last deployment by `deploy/arret-preprod.sh`, run every minute from the
 `server` user's crontab. Redeploying (re-running the PR's CI job, or
 `deploy/deploie.sh` in `~/stacks/site-preprod/app`) starts it again for an
 hour; `deploy/copie-base-prod.sh` counts as a deployment.
+
+Production is watched by `deploy/surveille.sh`, run every 5 minutes from the
+same crontab: it mails `ALERTE_MAIL` once when the site stops answering
+`/api/health` (through the local Caddy) or when a GPS device has sent no
+position for `SILENCE_JOURS` days (3 by default), and once again when it
+recovers. `deploy/surveille.sh --test` sends a test mail.
 
 ## GPS sender
 
