@@ -62,8 +62,15 @@ async fn pointage_crud(pool: MySqlPool) {
     assert_eq!(res.status, StatusCode::CREATED, "{}", res.text);
     let id = res.body["id"].as_u64().expect("id");
 
-    let res = app.get("/api/timesheet/entries", &cookie).await;
+    let mut res = app.get("/api/timesheet/entries", &cookie).await;
     assert_eq!(res.status, StatusCode::OK);
+    // Dernier changement (heure variable) : vérifié à part.
+    let change = res.body[0]
+        .as_object_mut()
+        .and_then(|e| e.remove("last_change"))
+        .expect("last_change");
+    assert_eq!(change["action"], "create");
+    assert_eq!(change["author"], "testeur");
     assert_eq!(
         res.body,
         json!([{
@@ -417,4 +424,93 @@ async fn pointage_compte_sans_pointage(pool: MySqlPool) {
     body["user_id"] = json!("u2");
     let res = create(&app, &cookie, body).await;
     assert_eq!(res.status, StatusCode::CREATED, "{}", res.text);
+}
+
+/// Chaque création, modification ou suppression est inscrite avec son auteur ;
+/// une modification sans changement ne l'est pas.
+#[sqlx::test]
+#[ignore = "nécessite DATABASE_URL"]
+async fn pointage_historique(pool: MySqlPool) {
+    let app = TestApp::new(pool);
+    let cookie = app.login().await;
+    // Journée de u2 saisie avant l'historique : pas de dernier changement.
+    let other = other_user_entry(&app).await;
+    let res = app.get("/api/timesheet/entries?user=u2", &cookie).await;
+    assert_eq!(res.body[0]["last_change"], Value::Null);
+
+    // u1 modifie la journée de u2 (deux fois le même contenu).
+    for _ in 0..2 {
+        let res = app
+            .request(
+                Method::PUT,
+                &format!("/api/timesheet/entries/{other}"),
+                Some(&cookie),
+                Some(day("2026-07-10")),
+            )
+            .await;
+        assert_eq!(res.status, StatusCode::OK, "{}", res.text);
+    }
+    let res = app.get("/api/timesheet/entries?user=u2", &cookie).await;
+    let change = &res.body[0]["last_change"];
+    assert_eq!(change["action"], "update");
+    assert_eq!(change["author_id"], "u1");
+    assert_eq!(change["author"], "testeur");
+    assert!(change["at"].as_str().unwrap().ends_with('Z'), "{change}");
+
+    // u1 crée puis supprime une journée de u2.
+    let mut body = day("2026-07-11");
+    body["user_id"] = json!("u2");
+    let res = create(&app, &cookie, body).await;
+    assert_eq!(res.status, StatusCode::CREATED, "{}", res.text);
+    let created = res.body["id"].as_u64().unwrap();
+    let res = app.get("/api/timesheet/entries?user=u2", &cookie).await;
+    assert_eq!(res.body[1]["last_change"]["action"], "create");
+    let res = app
+        .request(
+            Method::DELETE,
+            &format!("/api/timesheet/entries/{created}"),
+            Some(&cookie),
+            None,
+        )
+        .await;
+    assert_eq!(res.status, StatusCode::OK);
+
+    let res = app.get("/api/timesheet/history?user=u2", &cookie).await;
+    assert_eq!(res.status, StatusCode::OK, "{}", res.text);
+    let history = res.body.as_array().unwrap();
+    let actions: Vec<&str> = history
+        .iter()
+        .map(|h| h["action"].as_str().unwrap())
+        .collect();
+    assert_eq!(actions, ["delete", "create", "update"]);
+    let (deleted, created_h, updated) = (&history[0], &history[1], &history[2]);
+    assert_eq!(deleted["entry_id"], created);
+    assert_eq!(deleted["before"]["date"], "2026-07-11");
+    assert_eq!(deleted["after"], Value::Null);
+    assert_eq!(created_h["before"], Value::Null);
+    assert_eq!(created_h["after"]["user_id"], "u2");
+    assert_eq!(updated["before"]["afternoon_tasks"], "moisson");
+    assert_eq!(updated["before"]["morning_start"], Value::Null);
+    assert_eq!(updated["after"]["morning_tasks"], "labour");
+    assert_eq!(updated["after"]["afternoon_start"], Value::Null);
+    assert!(history.iter().all(|h| h["author"] == "testeur"));
+
+    // Période : date de la journée.
+    let res = app
+        .get(
+            "/api/timesheet/history?user=u2&from=2026-07-11&to=2026-07-31",
+            &cookie,
+        )
+        .await;
+    assert_eq!(res.body.as_array().unwrap().len(), 2);
+
+    // Comptes sans pointage et sans session, comme les journées.
+    let res = app
+        .get("/api/timesheet/history?user=inconnu", &cookie)
+        .await;
+    assert_eq!(res.status, StatusCode::NOT_FOUND);
+    let res = app
+        .request(Method::GET, "/api/timesheet/history", None, None)
+        .await;
+    assert_eq!(res.status, StatusCode::UNAUTHORIZED);
 }

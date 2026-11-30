@@ -117,6 +117,25 @@ export interface TimesheetEntry {
   afternoon_end: string | null;
   afternoon_tasks: string | null;
   afternoon_double: boolean;
+  // Dernier changement inscrit (null pour une journée saisie avant
+  // l'historique ; absent dans les journées de l'historique lui-même).
+  last_change?: TimesheetChange | null;
+}
+
+// Changement d'une journée : auteur (nom affiché) et heure UTC ISO (« …Z »).
+export interface TimesheetChange {
+  action: "create" | "update" | "delete";
+  author_id: string;
+  author: string;
+  at: string;
+}
+
+// Élément de `GET /api/timesheet/history` : la journée avant et après.
+export interface TimesheetHistoryItem extends TimesheetChange {
+  id: number;
+  entry_id: number;
+  before: TimesheetEntry | null;
+  after: TimesheetEntry | null;
 }
 
 // Formulaire de saisie : chaînes vides pour les champs non renseignés.
