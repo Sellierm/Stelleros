@@ -11,16 +11,21 @@ import { useApiFetch } from "../hooks/useApiFetch";
 import usePageMeta from "../hooks/usePageMeta";
 import type {
   TimesheetEntry,
+  TimesheetHistoryItem,
   TimesheetPayload,
   TimesheetUser,
   TimesheetUsersResponse,
 } from "../types/api";
 import {
   afternoonMinutes,
+  changeNote,
+  changeTitle,
   dayMinutes,
+  describeChange,
   emptyPayload,
   endsNextDay,
   entryToPayload,
+  formatChangeTime,
   formatDayLabel,
   formatDuration,
   fillMonths,
@@ -311,6 +316,10 @@ export default function TimesheetPage() {
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
+  // Historique des changements sur la période, chargé à l'ouverture.
+  const [showHistory, setShowHistory] = useState(false);
+  const [history, setHistory] = useState<TimesheetHistoryItem[] | null>(null);
+  const [historyError, setHistoryError] = useState("");
   // Journées de chaque compte sur la période (tableau « Par personne »).
   const [allEntries, setAllEntries] = useState<
     { user: TimesheetUser; entries: TimesheetEntry[] }[]
@@ -405,6 +414,29 @@ export default function TimesheetPage() {
       cancelled = true;
     };
   }, [apiFetch, users, period, entries]);
+
+  // Recharge aussi après chaque saisie (entries change).
+  useEffect(() => {
+    if (!showHistory || !viewedUser) return;
+    let cancelled = false;
+    setHistoryError("");
+    apiFetch<TimesheetHistoryItem[]>(
+      `/api/timesheet/history${periodQuery(viewedUser, period)}`,
+    )
+      .then((rows) => {
+        if (!cancelled) setHistory(rows);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setHistory(null);
+        setHistoryError(
+          errorMessage(error, "Impossible de charger l'historique"),
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [apiFetch, showHistory, viewedUser, period, entries]);
 
   const byUser = useMemo(
     () =>
@@ -562,15 +594,27 @@ export default function TimesheetPage() {
                   {viewedName ? `Heures de ${viewedName}` : "Historique"}
                 </span>
               </div>
-              <button
-                type="button"
-                className="app-btn app-btn-ghost"
-                onClick={exportExcel}
-                disabled={exporting || !viewedUser}
-                title="Exporter la période en Excel"
-              >
-                {exporting ? "Export…" : "⬇ Excel"}
-              </button>
+              <div className="ts-header-actions">
+                <button
+                  type="button"
+                  className="app-btn app-btn-ghost"
+                  onClick={() => setShowHistory((v) => !v)}
+                  disabled={!viewedUser}
+                  aria-expanded={showHistory}
+                  title="Qui a saisi, modifié ou supprimé les journées de la période"
+                >
+                  {showHistory ? "Masquer l'historique" : "Historique"}
+                </button>
+                <button
+                  type="button"
+                  className="app-btn app-btn-ghost"
+                  onClick={exportExcel}
+                  disabled={exporting || !viewedUser}
+                  title="Exporter la période en Excel"
+                >
+                  {exporting ? "Export…" : "⬇ Excel"}
+                </button>
+              </div>
             </div>
 
             <div className="ts-toolbar">
@@ -666,6 +710,7 @@ export default function TimesheetPage() {
                     {sorted.map((entry) => {
                       const morning = morningMinutes(entry);
                       const afternoon = afternoonMinutes(entry);
+                      const note = changeNote(entry);
                       return (
                         <tr
                           key={entry.id}
@@ -677,6 +722,9 @@ export default function TimesheetPage() {
                         >
                           <td className="ts-cell-date">
                             {formatDayLabel(entry.date)}
+                            {note && (
+                              <span className="ts-change-note">{note}</span>
+                            )}
                           </td>
                           <td data-label="Matin">
                             {morning
@@ -770,6 +818,41 @@ export default function TimesheetPage() {
                     </tr>
                   </tfoot>
                 </table>
+              </div>
+            )}
+
+            {showHistory && (
+              <div className="ts-history">
+                <h3>Historique des changements</h3>
+                {historyError ? (
+                  <div className="ts-error" role="alert">
+                    {historyError}
+                  </div>
+                ) : history === null ? (
+                  <div className="ts-empty">Chargement…</div>
+                ) : history.length === 0 ? (
+                  <div className="ts-empty">
+                    Aucun changement enregistré sur cette période.
+                  </div>
+                ) : (
+                  <ol className="ts-history-list">
+                    {history.map((item) => (
+                      <li key={item.id} className={`ts-history-${item.action}`}>
+                        <div className="ts-history-head">
+                          <strong>{changeTitle(item)}</strong>
+                          <time dateTime={item.at}>
+                            {formatChangeTime(item.at)}
+                          </time>
+                        </div>
+                        <ul>
+                          {describeChange(item).map((line) => (
+                            <li key={line}>{line}</li>
+                          ))}
+                        </ul>
+                      </li>
+                    ))}
+                  </ol>
+                )}
               </div>
             )}
           </section>

@@ -2,7 +2,12 @@
 // du serveur (server/src/routes/timesheet.rs) pour signaler les erreurs avant
 // l'envoi ; le serveur reste la référence.
 
-import type { TimesheetEntry, TimesheetPayload } from "../types/api";
+import type {
+  TimesheetChange,
+  TimesheetEntry,
+  TimesheetHistoryItem,
+  TimesheetPayload,
+} from "../types/api";
 
 /** « HH:MM » (ou « HH:MM:SS ») → minutes depuis minuit ; null si vide ou invalide. */
 export function parseTime(value: string | null | undefined): number | null {
@@ -198,6 +203,98 @@ export function entryToPayload(entry: TimesheetEntry): TimesheetPayload {
     afternoon_tasks: entry.afternoon_tasks ?? "",
     afternoon_double: entry.afternoon_double,
   };
+}
+
+// ─── Historique ───────────────────────────────────────────────
+
+/** Heure UTC ISO → « 28/11/2026 22:12 », à l'heure de Paris. */
+export function formatChangeTime(at: string): string {
+  const date = new Date(at);
+  if (Number.isNaN(date.getTime())) return at;
+  return date
+    .toLocaleString("fr-FR", {
+      timeZone: "Europe/Paris",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    })
+    .replace(",", "");
+}
+
+/**
+ * Mention sous la date d'une journée : « Modifié par X le … », ou « Saisi
+ * par X le … » quand quelqu'un d'autre l'a saisie. Rien pour une journée
+ * saisie par son titulaire et jamais modifiée.
+ */
+export function changeNote(
+  entry: Pick<TimesheetEntry, "user_id" | "last_change">,
+): string | null {
+  const change = entry.last_change;
+  if (!change) return null;
+  const when = formatChangeTime(change.at);
+  if (change.action === "update") {
+    return `Modifié par ${change.author} le ${when}`;
+  }
+  if (change.action === "create" && change.author_id !== entry.user_id) {
+    return `Saisi par ${change.author} le ${when}`;
+  }
+  return null;
+}
+
+type Half = "morning" | "afternoon";
+
+function halfHours(entry: TimesheetEntry, half: Half): string {
+  const start = entry[`${half}_start`];
+  const end = entry[`${half}_end`];
+  if (!start || !end) return "non travaillé";
+  return `${start}–${end}${entry[`${half}_double`] ? " (x2)" : ""}`;
+}
+
+function halfTasks(entry: TimesheetEntry, half: Half): string {
+  return entry[`${half}_tasks`] || "—";
+}
+
+const FIELDS: [string, (entry: TimesheetEntry) => string][] = [
+  ["Date", (e) => formatDayLabel(e.date)],
+  ["Matin", (e) => halfHours(e, "morning")],
+  ["Travaux du matin", (e) => halfTasks(e, "morning")],
+  ["Après-midi", (e) => halfHours(e, "afternoon")],
+  ["Travaux de l'après-midi", (e) => halfTasks(e, "afternoon")],
+];
+
+/**
+ * Détail d'un changement, une ligne par élément : « Matin : 09:00–12:00 →
+ * 08:00–12:00 » pour une modification ; la journée entière (hors date) pour
+ * une saisie ou une suppression.
+ */
+export function describeChange(
+  item: Pick<TimesheetHistoryItem, "before" | "after">,
+): string[] {
+  const { before, after } = item;
+  if (before && after) {
+    return FIELDS.flatMap(([label, read]) => {
+      const [old, now] = [read(before), read(after)];
+      return old === now ? [] : [`${label} : ${old} → ${now}`];
+    });
+  }
+  const entry = after ?? before;
+  if (!entry) return [];
+  return FIELDS.slice(1).map(([label, read]) => `${label} : ${read(entry)}`);
+}
+
+const ACTION_VERBS: Record<TimesheetChange["action"], string> = {
+  create: "a saisi",
+  update: "a modifié",
+  delete: "a supprimé",
+};
+
+/** « Baptiste a modifié la journée du lun. 10/07/2026 ». */
+export function changeTitle(item: TimesheetHistoryItem): string {
+  const entry = item.after ?? item.before;
+  const day = entry ? ` du ${formatDayLabel(entry.date)}` : "";
+  return `${item.author} ${ACTION_VERBS[item.action]} la journée${day}`;
 }
 
 // ─── Statistiques ─────────────────────────────────────────────

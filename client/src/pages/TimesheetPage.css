@@ -312,6 +312,75 @@
   font-weight: 700;
 }
 
+/* « Modifié par X le … » sous la date. */
+.ts-change-note {
+  display: block;
+  margin-top: 2px;
+  color: var(--app-muted);
+  font-size: 11px;
+  font-weight: 400;
+  white-space: normal;
+}
+
+.ts-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.ts-history {
+  padding: 14px 18px 18px;
+  border-top: 1px solid var(--app-line);
+}
+
+.ts-history h3 {
+  margin: 0 0 10px;
+  color: var(--app-ink);
+  font-size: 14px;
+}
+
+.ts-history-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ts-history-list > li {
+  padding: 8px 12px;
+  border-left: 3px solid var(--app-accent);
+  background: var(--app-accent-soft);
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.ts-history-list > li.ts-history-delete {
+  border-left-color: var(--app-danger);
+}
+
+.ts-history-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  color: var(--app-ink);
+}
+
+.ts-history-head time {
+  color: var(--app-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ts-history-list ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  color: var(--app-muted);
+  overflow-wrap: anywhere;
+}
+
 .ts-table .ts-tasks {
   min-width: 140px;
   max-width: 280px;

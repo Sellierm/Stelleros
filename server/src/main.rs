@@ -66,6 +66,10 @@ fn build_router(state: AppState, socket_layer: socketioxide::layer::SocketIoLaye
             put(routes::timesheet::update_entry).delete(routes::timesheet::delete_entry),
         )
         .route(
+            "/api/timesheet/history",
+            get(routes::timesheet::list_history),
+        )
+        .route(
             "/api/timesheet/export",
             get(routes::timesheet::export_entries),
         )

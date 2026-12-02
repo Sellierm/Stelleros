@@ -12,15 +12,22 @@
 //!
 //! L'après-midi peut se terminer après minuit (moisson, labour de nuit) : une
 //! heure de fin antérieure au début, jusqu'à 6 h, compte pour le lendemain.
+//!
+//! Chaque création, modification ou suppression est inscrite dans
+//! `timesheet_history` (auteur, heure, journée avant/après), dans la même
+//! transaction que le changement : `GET /api/timesheet/history`.
+
+use std::collections::HashMap;
 
 use axum::body::Body;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
-use chrono::{NaiveDate, NaiveTime, Timelike};
+use chrono::{NaiveDate, NaiveDateTime, NaiveTime, Timelike, Utc};
 use rust_xlsxwriter::{Format, FormatAlign, FormatBorder, Formula, Workbook, XlsxError};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use sqlx::{MySql, Transaction};
 
 use super::require_user;
 use crate::middleware::{fail, json_response, query_values, read_body};
@@ -382,6 +389,146 @@ fn server_error(err: sqlx::Error, label: &str, message: &str) -> Response {
     fail(StatusCode::INTERNAL_SERVER_ERROR, message)
 }
 
+// ── Historique ────────────────────────────────────────────────────────────
+
+/// Nature d'un changement inscrit dans `timesheet_history`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Action {
+    Create,
+    Update,
+    Delete,
+}
+
+impl Action {
+    fn as_str(self) -> &'static str {
+        match self {
+            Action::Create => "create",
+            Action::Update => "update",
+            Action::Delete => "delete",
+        }
+    }
+}
+
+/// Journée telle qu'en base, verrouillée jusqu'à la fin de la transaction.
+async fn lock_entry(
+    tx: &mut Transaction<'_, MySql>,
+    id: i32,
+) -> Result<Option<EntryRow>, sqlx::Error> {
+    sqlx::query_as::<_, EntryRow>(sqlx::AssertSqlSafe(format!(
+        "SELECT {ENTRY_COLUMNS} FROM timesheet_entries WHERE id = ? FOR UPDATE"
+    )))
+    .bind(id)
+    .fetch_optional(&mut **tx)
+    .await
+}
+
+/// Inscrit un changement ; `before` / `after` : la journée avant et après
+/// (absente à la création / à la suppression).
+async fn record_change(
+    tx: &mut Transaction<'_, MySql>,
+    author_id: &str,
+    action: Action,
+    before: Option<&EntryRow>,
+    after: Option<&EntryRow>,
+) -> Result<(), sqlx::Error> {
+    let Some(entry) = after.or(before) else {
+        return Ok(());
+    };
+    let data = |row: Option<&EntryRow>| row.map(|r| r.to_json().to_string());
+    sqlx::query(
+        "INSERT INTO timesheet_history
+           (entry_id, owner_id, entry_date, action, author_id, changed_at, before_data, after_data)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(entry.id)
+    .bind(&entry.user_id)
+    .bind(entry.date)
+    .bind(action.as_str())
+    .bind(author_id)
+    .bind(Utc::now().naive_utc())
+    .bind(data(before))
+    .bind(data(after))
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
+}
+
+/// Nom affiché de tous les comptes (quelques-uns seulement). Lu à part plutôt
+/// que par jointure : les collations de `auth_user` et des tables du pointage
+/// diffèrent en production.
+async fn all_labels(state: &AppState) -> Result<HashMap<String, String>, sqlx::Error> {
+    let rows: Vec<(String, String)> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+        "SELECT id, {LABEL} FROM auth_user"
+    )))
+    .fetch_all(&state.pool)
+    .await?;
+    Ok(rows.into_iter().collect())
+}
+
+/// Heure UTC au format ISO 8601 (`…Z`), lue telle quelle par `Date` côté client.
+fn utc_iso(at: NaiveDateTime) -> String {
+    at.format("%Y-%m-%dT%H:%M:%SZ").to_string()
+}
+
+#[derive(sqlx::FromRow)]
+struct HistoryRow {
+    id: i32,
+    entry_id: i32,
+    action: String,
+    author_id: String,
+    changed_at: NaiveDateTime,
+    before_data: Option<String>,
+    after_data: Option<String>,
+}
+
+impl HistoryRow {
+    /// Auteur et heure du changement ; `labels` : noms affichés par compte
+    /// (l'identifiant si le compte n'existe plus).
+    fn summary(&self, labels: &HashMap<String, String>) -> Value {
+        json!({
+            "action": self.action,
+            "author_id": self.author_id,
+            "author": labels.get(&self.author_id).unwrap_or(&self.author_id),
+            "at": utc_iso(self.changed_at),
+        })
+    }
+
+    fn to_json(&self, labels: &HashMap<String, String>) -> Value {
+        let data = |text: &Option<String>| {
+            text.as_deref()
+                .and_then(|t| serde_json::from_str::<Value>(t).ok())
+                .unwrap_or(Value::Null)
+        };
+        let mut value = self.summary(labels);
+        value["id"] = json!(self.id);
+        value["entry_id"] = json!(self.entry_id);
+        value["before"] = data(&self.before_data);
+        value["after"] = data(&self.after_data);
+        value
+    }
+}
+
+const HISTORY_COLUMNS: &str =
+    "id, entry_id, action, author_id, changed_at, before_data, after_data";
+
+/// Nombre maximal de changements renvoyés par `GET /api/timesheet/history`.
+const HISTORY_LIMIT: u32 = 500;
+
+/// Dernier changement de chaque journée du compte, par journée.
+async fn last_changes(
+    state: &AppState,
+    owner: &str,
+) -> Result<HashMap<i32, HistoryRow>, sqlx::Error> {
+    let rows = sqlx::query_as::<_, HistoryRow>(sqlx::AssertSqlSafe(format!(
+        "SELECT {HISTORY_COLUMNS} FROM timesheet_history
+         WHERE id IN (SELECT MAX(id) FROM timesheet_history WHERE owner_id = ? GROUP BY entry_id)"
+    )))
+    .bind(owner)
+    .fetch_all(&state.pool)
+    .await?;
+    Ok(rows.into_iter().map(|r| (r.entry_id, r)).collect())
+}
+
 // ── Handlers ──────────────────────────────────────────────────────────────
 
 /// `GET /api/timesheet/users` : utilisateur connecté, comptes ayant un
@@ -421,12 +568,70 @@ pub async fn list_entries(State(state): State<AppState>, headers: HeaderMap, uri
     if let Err(res) = require_worker(&state, &q.user_id).await {
         return res;
     }
-    match fetch_entries(&state, &q).await {
-        Ok(rows) => json_response(
+    let read = async {
+        Ok::<_, sqlx::Error>((
+            fetch_entries(&state, &q).await?,
+            last_changes(&state, &q.user_id).await?,
+            all_labels(&state).await?,
+        ))
+    };
+    match read.await {
+        // `last_change` : dernier changement inscrit (null pour les journées
+        // saisies avant l'historique).
+        Ok((rows, changes, labels)) => json_response(
             StatusCode::OK,
-            Value::Array(rows.iter().map(EntryRow::to_json).collect()),
+            Value::Array(
+                rows.iter()
+                    .map(|row| {
+                        let mut value = row.to_json();
+                        value["last_change"] = changes
+                            .get(&row.id)
+                            .map_or(Value::Null, |c| c.summary(&labels));
+                        value
+                    })
+                    .collect(),
+            ),
         ),
         Err(err) => server_error(err, "Erreur lecture pointage", "Erreur de lecture"),
+    }
+}
+
+/// `GET /api/timesheet/history?user=&from=&to=` : changements des journées
+/// du compte (date de la journée dans la période), du plus récent au plus
+/// ancien, au plus `HISTORY_LIMIT`.
+pub async fn list_history(State(state): State<AppState>, headers: HeaderMap, uri: Uri) -> Response {
+    let me = match require_user(&state, &headers).await {
+        Ok(user) => user,
+        Err(res) => return res,
+    };
+    let q = match parse_query(&uri, &me.id) {
+        Ok(q) => q,
+        Err(res) => return res,
+    };
+    if let Err(res) = require_worker(&state, &q.user_id).await {
+        return res;
+    }
+    let read = async {
+        let rows = sqlx::query_as::<_, HistoryRow>(sqlx::AssertSqlSafe(format!(
+            "SELECT {HISTORY_COLUMNS} FROM timesheet_history
+             WHERE owner_id = ? AND (? IS NULL OR entry_date >= ?) AND (? IS NULL OR entry_date <= ?)
+             ORDER BY id DESC LIMIT {HISTORY_LIMIT}"
+        )))
+        .bind(&q.user_id)
+        .bind(q.from)
+        .bind(q.from)
+        .bind(q.to)
+        .bind(q.to)
+        .fetch_all(&state.pool)
+        .await?;
+        Ok::<_, sqlx::Error>((rows, all_labels(&state).await?))
+    };
+    match read.await {
+        Ok((rows, labels)) => json_response(
+            StatusCode::OK,
+            Value::Array(rows.iter().map(|r| r.to_json(&labels)).collect()),
+        ),
+        Err(err) => server_error(err, "Erreur lecture historique", "Erreur de lecture"),
     }
 }
 
@@ -476,25 +681,30 @@ pub async fn create_entry(
         Ok(read) => read,
         Err(res) => return res,
     };
-    let user_id = user_id.unwrap_or(me.id);
+    let user_id = user_id.unwrap_or_else(|| me.id.clone());
     if let Err(res) = require_worker(&state, &user_id).await {
         return res;
     }
-    let query = sqlx::query(
-        "INSERT INTO timesheet_entries
-           (date, morning_start, morning_end, morning_tasks, morning_double,
-            afternoon_start, afternoon_end, afternoon_tasks, afternoon_double, user_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-    );
-    match bind_day(query, &day)
-        .bind(&user_id)
-        .execute(&state.pool)
-        .await
-    {
-        Ok(result) => json_response(
-            StatusCode::CREATED,
-            json!({ "success": true, "id": result.last_insert_id() }),
-        ),
+    let write = async {
+        let mut tx = state.pool.begin().await?;
+        let query = sqlx::query(
+            "INSERT INTO timesheet_entries
+               (date, morning_start, morning_end, morning_tasks, morning_double,
+                afternoon_start, afternoon_end, afternoon_tasks, afternoon_double, user_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        );
+        let id = bind_day(query, &day)
+            .bind(&user_id)
+            .execute(&mut *tx)
+            .await?
+            .last_insert_id();
+        let after = lock_entry(&mut tx, id as i32).await?;
+        record_change(&mut tx, &me.id, Action::Create, None, after.as_ref()).await?;
+        tx.commit().await?;
+        Ok::<_, sqlx::Error>(id)
+    };
+    match write.await {
+        Ok(id) => json_response(StatusCode::CREATED, json!({ "success": true, "id": id })),
         Err(err) => duplicate_or_error(err, "Erreur création pointage"),
     }
 }
@@ -529,9 +739,10 @@ pub async fn update_entry(
     headers: HeaderMap,
     body: Body,
 ) -> Response {
-    if let Err(res) = require_user(&state, &headers).await {
-        return res;
-    }
+    let me = match require_user(&state, &headers).await {
+        Ok(user) => user,
+        Err(res) => return res,
+    };
     // Le compte d'une journée existante ne change pas (`user_id` ignoré).
     let (day, _) = match read_day(&headers, body).await {
         Ok(read) => read,
@@ -541,19 +752,39 @@ pub async fn update_entry(
         Ok(owner) => owner,
         Err(res) => return res,
     };
-    let query = sqlx::query(
-        "UPDATE timesheet_entries SET
-           date = ?, morning_start = ?, morning_end = ?, morning_tasks = ?, morning_double = ?,
-           afternoon_start = ?, afternoon_end = ?, afternoon_tasks = ?, afternoon_double = ?
-         WHERE id = ? AND user_id = ?",
-    );
-    match bind_day(query, &day)
-        .bind(id)
-        .bind(&owner)
-        .execute(&state.pool)
-        .await
-    {
-        Ok(_) => json_response(StatusCode::OK, json!({ "success": true })),
+    let write = async {
+        let mut tx = state.pool.begin().await?;
+        let before = lock_entry(&mut tx, id).await?;
+        let query = sqlx::query(
+            "UPDATE timesheet_entries SET
+               date = ?, morning_start = ?, morning_end = ?, morning_tasks = ?, morning_double = ?,
+               afternoon_start = ?, afternoon_end = ?, afternoon_tasks = ?, afternoon_double = ?
+             WHERE id = ? AND user_id = ?",
+        );
+        bind_day(query, &day)
+            .bind(id)
+            .bind(&owner)
+            .execute(&mut *tx)
+            .await?;
+        let after = lock_entry(&mut tx, id).await?;
+        // Même contenu renvoyé (double clic, formulaire validé sans
+        // changement) : rien à inscrire.
+        let changed =
+            before.as_ref().map(EntryRow::to_json) != after.as_ref().map(EntryRow::to_json);
+        if changed {
+            record_change(
+                &mut tx,
+                &me.id,
+                Action::Update,
+                before.as_ref(),
+                after.as_ref(),
+            )
+            .await?;
+        }
+        tx.commit().await
+    };
+    match write.await {
+        Ok(()) => json_response(StatusCode::OK, json!({ "success": true })),
         Err(err) => duplicate_or_error(err, "Erreur modification pointage"),
     }
 }
@@ -564,20 +795,30 @@ pub async fn delete_entry(
     Path(id): Path<i32>,
     headers: HeaderMap,
 ) -> Response {
-    if let Err(res) = require_user(&state, &headers).await {
-        return res;
-    }
+    let me = match require_user(&state, &headers).await {
+        Ok(user) => user,
+        Err(res) => return res,
+    };
     let owner = match worker_entry(&state, id).await {
         Ok(owner) => owner,
         Err(res) => return res,
     };
-    match sqlx::query("DELETE FROM timesheet_entries WHERE id = ? AND user_id = ?")
-        .bind(id)
-        .bind(&owner)
-        .execute(&state.pool)
-        .await
-    {
-        Ok(_) => json_response(StatusCode::OK, json!({ "success": true })),
+    let write = async {
+        let mut tx = state.pool.begin().await?;
+        let before = lock_entry(&mut tx, id).await?;
+        let deleted = sqlx::query("DELETE FROM timesheet_entries WHERE id = ? AND user_id = ?")
+            .bind(id)
+            .bind(&owner)
+            .execute(&mut *tx)
+            .await?
+            .rows_affected();
+        if deleted > 0 {
+            record_change(&mut tx, &me.id, Action::Delete, before.as_ref(), None).await?;
+        }
+        tx.commit().await
+    };
+    match write.await {
+        Ok(()) => json_response(StatusCode::OK, json!({ "success": true })),
         Err(err) => server_error(err, "Erreur suppression pointage", "Erreur de suppression"),
     }
 }
@@ -1040,6 +1281,31 @@ mod tests {
         assert_eq!(minutes_fraction(180), 0.125);
         assert_eq!(col_letter(0), 'A');
         assert_eq!(col_letter(9), 'J');
+    }
+
+    #[test]
+    fn historique_formats() {
+        let at = NaiveDate::from_ymd_opt(2026, 11, 28)
+            .unwrap()
+            .and_hms_opt(21, 12, 5)
+            .unwrap();
+        assert_eq!(utc_iso(at), "2026-11-28T21:12:05Z");
+        assert_eq!(Action::Update.as_str(), "update");
+        let row = HistoryRow {
+            id: 3,
+            entry_id: 7,
+            action: "delete".into(),
+            author_id: "parti".into(),
+            changed_at: at,
+            before_data: Some(r#"{"date":"2026-07-10"}"#.into()),
+            after_data: None,
+        };
+        // Compte supprimé depuis : son identifiant tient lieu de nom.
+        let value = row.to_json(&HashMap::new());
+        assert_eq!(value["author"], "parti");
+        assert_eq!(value["before"]["date"], "2026-07-10");
+        assert_eq!(value["after"], Value::Null);
+        assert_eq!(value["entry_id"], 7);
     }
 
     #[test]

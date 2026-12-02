@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   afternoonMinutes,
+  changeNote,
+  changeTitle,
   dayMinutes,
+  describeChange,
   emptyPayload,
   endsNextDay,
+  formatChangeTime,
   formatDayLabel,
   formatDuration,
   fillMonths,
@@ -20,7 +24,11 @@ import {
   yearKey,
   yearPeriod,
 } from "./timesheet";
-import type { TimesheetEntry, TimesheetPayload } from "../types/api";
+import type {
+  TimesheetEntry,
+  TimesheetHistoryItem,
+  TimesheetPayload,
+} from "../types/api";
 
 function payload(overrides: Partial<TimesheetPayload>): TimesheetPayload {
   return { ...emptyPayload("2026-04-13"), ...overrides };
@@ -272,5 +280,91 @@ describe("statistiques", () => {
       ["2026-05", 180],
     ]);
     expect(fillMonths([])).toEqual([]);
+  });
+});
+
+describe("historique", () => {
+  const day = (overrides: Partial<TimesheetEntry> = {}): TimesheetEntry => ({
+    id: 7,
+    user_id: "u2",
+    date: "2026-07-10",
+    morning_start: null,
+    morning_end: null,
+    morning_tasks: null,
+    morning_double: false,
+    afternoon_start: "11:00",
+    afternoon_end: "23:00",
+    afternoon_tasks: "moisson",
+    afternoon_double: false,
+    ...overrides,
+  });
+  const change = (
+    action: "create" | "update" | "delete",
+    author_id = "u1",
+  ) => ({ action, author_id, author: "Baptiste", at: "2026-11-28T21:12:05Z" });
+
+  it("affiche l'heure de Paris", () => {
+    expect(formatChangeTime("2026-11-28T21:12:05Z")).toBe("28/11/2026 22:12");
+    // Heure d'été : UTC+2.
+    expect(formatChangeTime("2026-07-10T06:00:00Z")).toBe("10/07/2026 08:00");
+    expect(formatChangeTime("n'importe quoi")).toBe("n'importe quoi");
+  });
+
+  it("mentionne une modification ou une saisie par un autre", () => {
+    expect(changeNote(day({ last_change: null }))).toBeNull();
+    expect(changeNote(day())).toBeNull();
+    expect(changeNote(day({ last_change: change("update", "u2") }))).toBe(
+      "Modifié par Baptiste le 28/11/2026 22:12",
+    );
+    expect(changeNote(day({ last_change: change("create") }))).toBe(
+      "Saisi par Baptiste le 28/11/2026 22:12",
+    );
+    expect(changeNote(day({ last_change: change("create", "u2") }))).toBeNull();
+  });
+
+  it("détaille une modification champ par champ", () => {
+    const before = day();
+    const after = day({
+      morning_start: "08:00",
+      morning_end: "12:00",
+      morning_tasks: "labour",
+      afternoon_double: true,
+    });
+    expect(describeChange({ before, after })).toEqual([
+      "Matin : non travaillé → 08:00–12:00",
+      "Travaux du matin : — → labour",
+      "Après-midi : 11:00–23:00 → 11:00–23:00 (x2)",
+    ]);
+    expect(
+      describeChange({ before, after: day({ date: "2026-07-11" }) }),
+    ).toEqual([
+      `Date : ${formatDayLabel("2026-07-10")} → ${formatDayLabel("2026-07-11")}`,
+    ]);
+    expect(describeChange({ before, after: before })).toEqual([]);
+  });
+
+  it("décrit la journée saisie ou supprimée", () => {
+    const lines = [
+      "Matin : non travaillé",
+      "Travaux du matin : —",
+      "Après-midi : 11:00–23:00",
+      "Travaux de l'après-midi : moisson",
+    ];
+    expect(describeChange({ before: null, after: day() })).toEqual(lines);
+    expect(describeChange({ before: day(), after: null })).toEqual(lines);
+    expect(describeChange({ before: null, after: null })).toEqual([]);
+  });
+
+  it("titre", () => {
+    const item: TimesheetHistoryItem = {
+      ...change("delete"),
+      id: 1,
+      entry_id: 7,
+      before: day(),
+      after: null,
+    };
+    expect(changeTitle(item)).toBe(
+      `Baptiste a supprimé la journée du ${formatDayLabel("2026-07-10")}`,
+    );
   });
 });
