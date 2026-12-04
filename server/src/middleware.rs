@@ -20,10 +20,12 @@ use crate::state::AppState;
 
 pub fn auth_log(ip: &str, level: &str, message: &str) {
     let ts = crate::db::iso_string(chrono::Utc::now());
+    // Sans couleurs ANSI : journalctl montrerait « [blob data] » à la place
+    // de la ligne (voir logging dans deploy/docker-compose.yml).
     let tag = match level {
-        "OK" => "\x1b[32m[OK]\x1b[0m",
-        "FAIL" => "\x1b[31m[FAIL]\x1b[0m",
-        _ => "\x1b[33m[INFO]\x1b[0m",
+        "OK" => "[OK]",
+        "FAIL" => "[FAIL]",
+        _ => "[INFO]",
     };
     println!("{ts} {tag} [{ip}] {message}");
 }
