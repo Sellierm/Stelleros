@@ -18,6 +18,7 @@
 @source "./components/ui";
 @source "./components/Nav.tsx";
 @source "./pages/ForecastPage.tsx";
+@source "./pages/SencropPage.tsx";
 @source "./pages/GpsPage.tsx";
 @source "./pages/LoginPage.tsx";
 
@@ -28,11 +29,15 @@
  * Points de rupture de l'ancien CSS, tous en max-width (limite incluse).
  * Les variantes max-[700px]: de Tailwind excluent la limite (width < 700px) :
  * on déclare donc les mêmes seuils exacts, « le » = inférieur ou égal.
+ * Ordre décroissant obligatoire : les variantes sont émises dans l'ordre de
+ * déclaration, et le seuil le plus étroit doit l'emporter (le-640 sur le-1000).
  */
-@custom-variant le-360 (@media (max-width: 360px));
-@custom-variant le-420 (@media (max-width: 420px));
-@custom-variant le-700 (@media (max-width: 700px));
 @custom-variant le-1000 (@media (max-width: 1000px));
+@custom-variant le-820 (@media (max-width: 820px));
+@custom-variant le-700 (@media (max-width: 700px));
+@custom-variant le-640 (@media (max-width: 640px));
+@custom-variant le-420 (@media (max-width: 420px));
+@custom-variant le-360 (@media (max-width: 360px));
 
 /*
  * Couleurs et ombres de la charte (theme.css). « inline » : les classes
