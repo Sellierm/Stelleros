@@ -1,0 +1,58 @@
+/*
+ * Tailwind CSS v4, en cohabitation avec l'ancien CSS des pages.
+ *
+ * - Pas de preflight (la remise à zéro globale de Tailwind) : elle casserait
+ *   les pages pas encore migrées. Les composants posent eux-mêmes ce dont ils
+ *   ont besoin (box-border, m-0, font-[inherit]…).
+ * - source(none) : Tailwind n'analyse QUE les fichiers listés en @source
+ *   ci-dessous. Sinon des classes historiques comme « container » ou « table »
+ *   recevraient aussi les styles Tailwind du même nom. Chaque page migrée
+ *   s'ajoute à la liste (et son ancien .css disparaît).
+ * - Les styles Tailwind sont dans des @layer : l'ancien CSS (hors couche)
+ *   l'emporte toujours sur eux, ce qui protège les pages existantes.
+ */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
+
+@source "./components/ui";
+@source "./pages/LoginPage.tsx";
+
+/* Le thème sombre reste piloté par la classe html.dark-theme (cf. main.tsx). */
+@custom-variant dark (&:where(.dark-theme, .dark-theme *));
+
+/*
+ * Couleurs et ombres de la charte (theme.css). « inline » : les classes
+ * référencent directement les variables --app-*, qui changent avec le thème
+ * sombre ; inutile d'écrire des variantes dark: pour la charte.
+ */
+@theme inline {
+  --color-ink: var(--app-ink);
+  --color-muted: var(--app-muted);
+  --color-accent: var(--app-accent);
+  --color-accent-dark: var(--app-accent-dark);
+  --color-accent-soft: var(--app-accent-soft);
+  --color-page: var(--app-bg);
+  --color-panel: var(--app-panel);
+  --color-panel-solid: var(--app-panel-solid);
+  --color-panel-soft: var(--app-panel-soft);
+  --color-panel-border: var(--app-border);
+  --color-line: var(--app-line);
+  --color-input: var(--app-input-bg);
+  --color-input-border: var(--app-input-border);
+  --color-danger: var(--app-danger);
+  --color-warning: var(--app-warning);
+
+  --shadow-panel: var(--app-shadow);
+  --shadow-panel-soft: var(--app-shadow-soft);
+  --shadow-accent: 0 8px 16px rgba(30, 143, 114, 0.22);
+
+  --radius-card: 22px;
+}
+
+/* Fond de page commun (équivalent de .app-page). */
+@utility bg-app-page {
+  background:
+    radial-gradient(circle at 10% 12%, var(--app-bg-glow), transparent 30%),
+    var(--app-bg);
+}

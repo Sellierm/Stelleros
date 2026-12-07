@@ -1,5 +1,6 @@
 import { createLogger, defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 
 // Quand le navigateur ferme brutalement le WebSocket socket.io (rechargement,
 // HMR, double montage StrictMode), Windows renvoie ECONNABORTED/ECONNRESET et
@@ -19,7 +20,7 @@ logger.error = (msg, options) => {
 };
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), tailwindcss()],
   customLogger: logger,
   server: {
     port: 5173,
