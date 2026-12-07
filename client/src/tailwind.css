@@ -17,6 +17,7 @@
 
 @source "./components/ui";
 @source "./components/Nav.tsx";
+@source "./pages/ForecastPage.tsx";
 @source "./pages/GpsPage.tsx";
 @source "./pages/LoginPage.tsx";
 
@@ -31,6 +32,7 @@
 @custom-variant le-360 (@media (max-width: 360px));
 @custom-variant le-420 (@media (max-width: 420px));
 @custom-variant le-700 (@media (max-width: 700px));
+@custom-variant le-1000 (@media (max-width: 1000px));
 
 /*
  * Couleurs et ombres de la charte (theme.css). « inline » : les classes
