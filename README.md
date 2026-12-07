@@ -337,6 +337,12 @@ Production is watched by `deploy/surveille.sh`, run every 5 minutes from the
 same crontab: it mails `ALERTE_MAIL` once when the site stops answering
 `/api/health` (through the local Caddy), and once again when it recovers. `deploy/surveille.sh --test` sends a test mail.
 
+`site-app` logs to the systemd journal (`journald` logging driver), so they
+survive deployments and rollbacks, which replace the container. `docker logs
+site-site-app-1` shows the running container only; older lines are read with
+`journalctl CONTAINER_NAME=site-site-app-1 --since -2d` (user in the `adm` or
+`systemd-journal` group; `site-preprod-site-app-1` for pre-production).
+
 ## GPS sender
 
 GPS positions can be sent by the
