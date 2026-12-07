@@ -57,11 +57,14 @@ services:
       retries: 3
       start_period: 60s
       start_interval: 2s
+    # Logs dans le journal systemd (persistant, /var/log/journal) plutôt que
+    # dans le fichier json-file du conteneur, supprimé avec lui à chaque
+    # déploiement ou retour arrière. `docker logs` marche toujours pour le
+    # conteneur en service ; avant lui :
+    #   journalctl CONTAINER_NAME=site-site-app-1 --since -2d
+    # (groupe adm ou systemd-journal requis ; préprod : site-preprod-site-app-1).
     logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
+      driver: journald
     restart: unless-stopped
 
   site-db:
