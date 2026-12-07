@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import Nav from "../components/Nav";
 import usePageMeta from "../hooks/usePageMeta";
 import type { ConfigResponse } from "../types/api";
-import "./GpsPage.css";
+import { Button } from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import { Input } from "../components/ui/Input";
+import { Kicker } from "../components/ui/Kicker";
+import { Page } from "../components/ui/Page";
 
 class KalmanFilter {
   R: number;
@@ -243,54 +247,48 @@ export default function GpsPage() {
   ];
 
   return (
-    <div className="gps-page app-page">
+    <Page>
       <Nav />
       {!mapOpen && (
-        <main className="gps-dashboard">
-          <section className="gps-card app-card">
-            <span className="app-kicker">Guidage A-B</span>
-            <h2>Paramètres de la trace</h2>
+        <main className="box-border flex justify-center px-4 pt-[clamp(18px,6vh,64px)] pb-8">
+          <Card as="section" className="flex w-full max-w-[440px] flex-col px-[22px] pt-[22px] pb-5">
+            <Kicker>Guidage A-B</Kicker>
+            <h2 className="mt-1.5 mb-[18px] text-xl font-bold tracking-[-0.02em] text-ink">
+              Paramètres de la trace
+            </h2>
 
-            <div className="gps-fields">
+            <div className="flex flex-col gap-3.5">
               {fields.map(({ id, label, hint, value, onChange }) => (
-                <div className="gps-field" key={id}>
-                  <label htmlFor={id}>{label}</label>
-                  <input
+                <div className="flex flex-col gap-1.5" key={id}>
+                  <label htmlFor={id} className="text-xs font-bold text-ink">
+                    {label}
+                  </label>
+                  <Input
                     type="number"
-                    className="app-input"
                     id={id}
                     value={value}
                     onChange={(e) => onChange(parseFloat(e.target.value))}
                   />
-                  <span className="gps-hint">{hint}</span>
+                  <span className="text-[11px] text-muted">{hint}</span>
                 </div>
               ))}
             </div>
 
-            <div className="gps-points">
-              <button
-                className={`app-btn ${aDefined ? "app-btn-ghost gps-point-set" : "app-btn-primary"}`}
-                onClick={defineA}
-              >
+            <div className="mt-5 grid grid-cols-2 gap-2.5 border-0 border-t border-solid border-line pt-[18px] le-420:grid-cols-1">
+              <Button variant={aDefined ? "ghost" : "primary"} onClick={defineA}>
                 {aDefined ? "✓ Point A défini" : "Définir A"}
-              </button>
-              <button
-                className={`app-btn ${bDefined ? "app-btn-ghost gps-point-set" : "app-btn-primary"}`}
-                onClick={defineB}
-              >
+              </Button>
+              <Button variant={bDefined ? "ghost" : "primary"} onClick={defineB}>
                 {bDefined ? "✓ Point B défini" : "Définir B"}
-              </button>
+              </Button>
             </div>
 
             {aDefined && bDefined && (
-              <button
-                className="app-btn app-btn-primary gps-open-map"
-                onClick={openMap}
-              >
+              <Button className="mt-2.5 w-full" onClick={openMap}>
                 Ouvrir la carte
-              </button>
+              </Button>
             )}
-          </section>
+          </Card>
         </main>
       )}
       <div
@@ -302,6 +300,6 @@ export default function GpsPage() {
           width: "100%",
         }}
       />
-    </div>
+    </Page>
   );
 }
