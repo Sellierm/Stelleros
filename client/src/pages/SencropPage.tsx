@@ -9,7 +9,7 @@ import Nav from "../components/Nav";
 import { useSocket } from "../contexts/SocketContext";
 import usePageMeta from "../hooks/usePageMeta";
 import type { DayWindow, SencropRawRow, WeatherSummary } from "../types/api";
-import "./SencropPage.css";
+import { cn } from "../components/ui/cn";
 
 type ChartHandle = Pick<Chart, "destroy">;
 // Les créneaux sans mesure restent à undefined (trou dans la courbe).
@@ -19,6 +19,41 @@ type SencropChartConfig = ChartConfiguration<
   ChartValues,
   string
 >;
+
+// ── Styles ───────────────────────────────────────────────────────────────────
+// Cette page a ses propres couleurs (proches de la charte, pas identiques) et
+// son propre thème sombre : reprises telles quelles de l'ancien SencropPage.css.
+
+/** Panneau translucide (graphiques, paramètres, dates). */
+const panel =
+  "box-border rounded-[22px] border border-solid border-[rgba(255,255,255,0.78)] bg-[rgba(255,255,255,0.82)] shadow-[0_18px_48px_rgba(39,83,67,0.1)] backdrop-blur-[16px] dark:border-[rgba(196,235,218,0.14)] dark:bg-[rgba(21,39,34,0.88)]";
+
+/** Intitulé en capitales (vert fixe, y compris en thème sombre). */
+const kicker =
+  "text-[10px] font-extrabold tracking-[0.16em] text-[#1e8f72] uppercase";
+
+/** Pastille d'icône verte. */
+const iconBadge = "grid place-items-center bg-[rgba(30,143,114,0.1)] text-[#1e8f72]";
+
+const summaryCard =
+  "flex min-w-0 items-center gap-[11px] rounded-2xl border border-solid border-[rgba(255,255,255,0.78)] bg-[rgba(255,255,255,0.7)] px-2.5 py-[7px] shadow-[0_10px_28px_rgba(39,83,67,0.07)] dark:border-[rgba(196,235,218,0.14)] dark:bg-[rgba(21,39,34,0.88)]";
+const summaryLabel = "block truncate text-[10px] font-bold text-[#6f837c]";
+const summaryValue = "mt-[3px] block text-[15px] text-[#17312a] dark:text-[#e2f0e9]";
+
+/** Chart.js fixe la taille du canevas en style en ligne : !important. */
+const chartCanvas = "h-full! w-full!";
+
+const controlLabel = "mb-[3px] block";
+const controlText = "m-0 text-[11px] font-bold text-[#6f837c]";
+
+/** Listes déroulantes et champs date. */
+const field = cn(
+  "box-border w-full cursor-pointer rounded-[11px] border border-solid border-[rgba(30,143,114,0.18)] bg-[rgba(247,252,249,0.9)] px-[9px] py-[7px]",
+  "text-left font-[inherit] text-[12px] font-bold text-[#17312a] dark:bg-[rgba(15,29,25,0.88)] dark:text-[#e2f0e9]",
+  "transition-[border-color,box-shadow] duration-160",
+  "focus:border-[#1e8f72] focus:shadow-[0_0_0_3px_rgba(30,143,114,0.14)] focus:outline-none",
+  "[&::-webkit-date-and-time-value]:m-0 [&::-webkit-date-and-time-value]:text-left",
+);
 
 function toDateInputValue(date: Date) {
   const local = new Date(date);
@@ -495,72 +530,72 @@ export default function SencropPage() {
   }, []);
 
   return (
-    <div className="sencrop-page">
+    <div className="flex h-screen min-h-0 flex-col overflow-hidden text-[#17312a] [background:radial-gradient(circle_at_8%_8%,rgba(174,226,205,0.35),transparent_28%),#eef5f1] le-1000:h-auto le-1000:min-h-screen le-1000:overflow-y-auto dark:text-[#e2f0e9] dark:[background:#13231f]">
       <Nav />
-      <main className="sencrop-dashboard">
-        <section className="charts" aria-label="Graphiques météo">
-          <article className="box2">
-            <div className="sencrop-card-heading">
+      <main className="mx-auto box-border flex h-full min-h-0 w-full max-w-[1480px] min-w-0 flex-auto flex-col px-[clamp(18px,4vw,64px)] pt-2.5 pb-3 le-1000:h-auto le-1000:min-h-[calc(100vh-56px)] le-1000:py-3.5 le-640:px-3.5 le-640:py-3">
+        <section className="grid min-h-0 flex-auto grid-cols-2 gap-3 le-1000:grid-cols-[1fr] le-1000:grid-rows-2" aria-label="Graphiques météo">
+          <article className={cn(panel, "flex min-h-0 min-w-0 flex-col px-4 pt-3.5 pb-3 le-640:min-h-[280px] le-640:px-3.5 le-640:pt-4")}>
+            <div className="mb-1 flex items-start justify-between gap-4">
               <div>
-                <span className="sencrop-card-kicker">RAIN CROP</span>
+                <span className={kicker}>RAIN CROP</span>
               </div>
-              <span className="sencrop-card-icon">☁</span>
+              <span className={cn(iconBadge, "size-7 rounded-xl text-[20px]")}>☁</span>
             </div>
-            <div className="sencrop-chart-shell">
+            <div className="relative min-h-0 flex-1 le-640:min-h-[220px]">
               {loading1 && (
-                <div className="sencrop-loading-overlay">
-                  <img src="/assets/loading.gif" alt="loading" />
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <img src="/assets/loading.gif" alt="loading" className="size-[72px] object-contain" />
                 </div>
               )}
-              <canvas ref={chart1Ref} className={loading1 ? "is-hidden" : ""} />
+              <canvas ref={chart1Ref} className={cn(chartCanvas, loading1 && "invisible")} />
             </div>
           </article>
-          <article className="box2">
-            <div className="sencrop-card-heading">
+          <article className={cn(panel, "flex min-h-0 min-w-0 flex-col px-4 pt-3.5 pb-3 le-640:min-h-[280px] le-640:px-3.5 le-640:pt-4")}>
+            <div className="mb-1 flex items-start justify-between gap-4">
               <div>
-                <span className="sencrop-card-kicker">WIND CROP</span>
+                <span className={kicker}>WIND CROP</span>
               </div>
-              <span className="sencrop-card-icon">↝</span>
+              <span className={cn(iconBadge, "size-7 rounded-xl text-[20px]")}>↝</span>
             </div>
-            <div className="sencrop-chart-shell">
+            <div className="relative min-h-0 flex-1 le-640:min-h-[220px]">
               {loading2 && (
-                <div className="sencrop-loading-overlay">
-                  <img src="/assets/loading.gif" alt="loading" />
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <img src="/assets/loading.gif" alt="loading" className="size-[72px] object-contain" />
                 </div>
               )}
-              <canvas ref={chart2Ref} className={loading2 ? "is-hidden" : ""} />
+              <canvas ref={chart2Ref} className={cn(chartCanvas, loading2 && "invisible")} />
             </div>
           </article>
         </section>
 
-        <section className="sencrop-summary" aria-label="Résumé météo">
-          <article className="sencrop-summary-card">
-            <span className="sencrop-summary-icon">雨</span>
-            <div>
-              <span>Total pluie · 7 jours</span>
-              <strong>
+        <section className="mt-2 grid grid-cols-3 gap-2 le-640:grid-cols-[1fr]" aria-label="Résumé météo">
+          <article className={summaryCard}>
+            <span className={cn(iconBadge, "size-6 flex-[0_0_24px] rounded-[10px] text-[12px] font-extrabold")}>雨</span>
+            <div className="min-w-0">
+              <span className={summaryLabel}>Total pluie · 7 jours</span>
+              <strong className={summaryValue}>
                 {weatherSummary?.rainfallMm != null
                   ? `${weatherSummary.rainfallMm.toFixed(1)} mm`
                   : "—"}
               </strong>
             </div>
           </article>
-          <article className="sencrop-summary-card">
-            <span className="sencrop-summary-icon">°C</span>
-            <div>
-              <span>Température moyenne · {formatShortDate(day1)}</span>
-              <strong>
+          <article className={summaryCard}>
+            <span className={cn(iconBadge, "size-6 flex-[0_0_24px] rounded-[10px] text-[12px] font-extrabold")}>°C</span>
+            <div className="min-w-0">
+              <span className={summaryLabel}>Température moyenne · {formatShortDate(day1)}</span>
+              <strong className={summaryValue}>
                 {weatherSummary?.averageTemperature != null
                   ? `${weatherSummary.averageTemperature.toFixed(1)} °C`
                   : "—"}
               </strong>
             </div>
           </article>
-          <article className="sencrop-summary-card">
-            <span className="sencrop-summary-icon">↝</span>
-            <div>
-              <span>Vent moyen · {formatShortDate(day2)}</span>
-              <strong>
+          <article className={summaryCard}>
+            <span className={cn(iconBadge, "size-6 flex-[0_0_24px] rounded-[10px] text-[12px] font-extrabold")}>↝</span>
+            <div className="min-w-0">
+              <span className={summaryLabel}>Vent moyen · {formatShortDate(day2)}</span>
+              <strong className={summaryValue}>
                 {weatherSummary?.averageWind != null
                   ? `${weatherSummary.averageWind.toFixed(1)} km/h`
                   : "—"}
@@ -570,17 +605,18 @@ export default function SencropPage() {
         </section>
 
         <section
-          className="sencrop-controls"
+          className={cn(panel, "mt-2 grid flex-[0_0_auto] grid-cols-2 gap-3 px-3.5 py-2 le-820:grid-cols-[1fr] le-640:gap-3.5 le-640:p-4")}
           aria-label="Paramètres des graphiques"
         >
-          <div className="sencrop-control-group">
-            <span className="sencrop-control-title">Raincrop</span>
-            <div className="sencrop-control-grid">
-              <div className="sencrop-control">
-                <label htmlFor="data1">
-                  <p>Type de donnée :</p>
+          <div className="min-w-0">
+            <span className={kicker}>Raincrop</span>
+            <div className="mt-[5px] grid grid-cols-2 gap-2">
+              <div className="min-w-0">
+                <label htmlFor="data1" className={controlLabel}>
+                  <p className={controlText}>Type de donnée :</p>
                 </label>
                 <select
+                  className={field}
                   id="data1"
                   value={data1}
                   onChange={(e) => {
@@ -594,11 +630,12 @@ export default function SencropPage() {
                   <option value="WET_TEMPERATURE">Température humide</option>
                 </select>
               </div>
-              <div className="sencrop-control">
-                <label htmlFor="frequency1">
-                  <p>Fréquence :</p>
+              <div className="min-w-0">
+                <label htmlFor="frequency1" className={controlLabel}>
+                  <p className={controlText}>Fréquence :</p>
                 </label>
                 <select
+                  className={field}
                   id="frequency1"
                   value={freq1}
                   onChange={(e) => {
@@ -612,14 +649,15 @@ export default function SencropPage() {
               </div>
             </div>
           </div>
-          <div className="sencrop-control-group">
-            <span className="sencrop-control-title">Windcrop</span>
-            <div className="sencrop-control-grid">
-              <div className="sencrop-control">
-                <label htmlFor="data2">
-                  <p>Type de donnée :</p>
+          <div className="min-w-0">
+            <span className={kicker}>Windcrop</span>
+            <div className="mt-[5px] grid grid-cols-2 gap-2">
+              <div className="min-w-0">
+                <label htmlFor="data2" className={controlLabel}>
+                  <p className={controlText}>Type de donnée :</p>
                 </label>
                 <select
+                  className={field}
                   id="data2"
                   value={data2}
                   onChange={(e) => {
@@ -632,11 +670,12 @@ export default function SencropPage() {
                   <option value="WIND_DIRECTION">Angle</option>
                 </select>
               </div>
-              <div className="sencrop-control">
-                <label htmlFor="frequency2">
-                  <p>Fréquence :</p>
+              <div className="min-w-0">
+                <label htmlFor="frequency2" className={controlLabel}>
+                  <p className={controlText}>Fréquence :</p>
                 </label>
                 <select
+                  className={field}
                   id="frequency2"
                   value={freq2}
                   onChange={(e) => {
@@ -652,12 +691,13 @@ export default function SencropPage() {
           </div>
         </section>
 
-        <section className="sencrop-dates" aria-label="Dates des relevés">
-          <div className="sencrop-control">
-            <label htmlFor="day1">
-              <p>Date :</p>
+        <section className={cn(panel, "mt-2 grid flex-[0_0_auto] grid-cols-2 gap-3 px-3.5 py-2 le-640:grid-cols-[1fr] le-640:gap-4 le-640:p-4")} aria-label="Dates des relevés">
+          <div className="min-w-0">
+            <label htmlFor="day1" className={controlLabel}>
+              <p className={controlText}>Date :</p>
             </label>
             <input
+              className={field}
               id="day1"
               type="date"
               max={today}
@@ -675,11 +715,12 @@ export default function SencropPage() {
               }}
             />
           </div>
-          <div className="sencrop-control">
-            <label htmlFor="day2">
-              <p>Date :</p>
+          <div className="min-w-0">
+            <label htmlFor="day2" className={controlLabel}>
+              <p className={controlText}>Date :</p>
             </label>
             <input
+              className={field}
               id="day2"
               type="date"
               max={today}
