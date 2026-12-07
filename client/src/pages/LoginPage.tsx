@@ -49,7 +49,7 @@ export default function LoginPage() {
     <Page className="flex items-start justify-center px-4 pt-[clamp(48px,16vh,140px)] pb-8">
       <Card className="flex w-full max-w-[380px] flex-col px-6 pt-[26px] pb-6">
         <Kicker>Farm</Kicker>
-        <h1 className="mt-1.5 mb-5 text-2xl leading-[normal] font-bold tracking-[-0.03em] text-ink">Connexion</h1>
+        <h1 className="mt-1.5 mb-5 text-2xl font-bold tracking-[-0.03em] text-ink">Connexion</h1>
         <form onSubmit={handleSubmit} className="flex flex-col gap-3">
           <LoginField id="username" label="Nom d'utilisateur" icon="fa-user">
             <input

@@ -28,7 +28,7 @@ export function Button({
     <button
       type={type}
       className={cn(
-        "box-border inline-flex cursor-pointer items-center justify-center border-0 font-[inherit] leading-[normal] font-bold",
+        "box-border inline-flex cursor-pointer items-center justify-center border-0 font-[inherit] font-bold",
         "transition-[transform,box-shadow,background-color] duration-160 ease-in-out",
         "disabled:cursor-not-allowed disabled:opacity-48",
         variants[variant],

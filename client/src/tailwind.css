@@ -16,10 +16,21 @@
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
 
 @source "./components/ui";
+@source "./components/Nav.tsx";
+@source "./pages/GpsPage.tsx";
 @source "./pages/LoginPage.tsx";
 
 /* Le thème sombre reste piloté par la classe html.dark-theme (cf. main.tsx). */
 @custom-variant dark (&:where(.dark-theme, .dark-theme *));
+
+/*
+ * Points de rupture de l'ancien CSS, tous en max-width (limite incluse).
+ * Les variantes max-[700px]: de Tailwind excluent la limite (width < 700px) :
+ * on déclare donc les mêmes seuils exacts, « le » = inférieur ou égal.
+ */
+@custom-variant le-360 (@media (max-width: 360px));
+@custom-variant le-420 (@media (max-width: 420px));
+@custom-variant le-700 (@media (max-width: 700px));
 
 /*
  * Couleurs et ombres de la charte (theme.css). « inline » : les classes
@@ -42,12 +53,26 @@
   --color-input-border: var(--app-input-border);
   --color-danger: var(--app-danger);
   --color-warning: var(--app-warning);
+  --color-nav: var(--app-nav-bg);
+  --color-nav-ink: var(--app-nav-ink);
+  --color-nav-active: var(--app-nav-active);
 
   --shadow-panel: var(--app-shadow);
   --shadow-panel-soft: var(--app-shadow-soft);
   --shadow-accent: 0 8px 16px rgba(30, 143, 114, 0.22);
 
   --radius-card: 22px;
+
+  /*
+   * Les tailles de texte gardent la hauteur de ligne du navigateur (normal),
+   * comme l'ancien CSS ; Tailwind en impose une par défaut (text-xs → 16px…).
+   */
+  --text-xs--line-height: normal;
+  --text-sm--line-height: normal;
+  --text-base--line-height: normal;
+  --text-lg--line-height: normal;
+  --text-xl--line-height: normal;
+  --text-2xl--line-height: normal;
 }
 
 /* Fond de page commun (équivalent de .app-page). */
