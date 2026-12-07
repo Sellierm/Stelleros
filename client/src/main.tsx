@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { loadEnvLabel } from "./lib/envLabel";
+import "./tailwind.css";
 import "./theme.css";
 import "./index.css";
 
