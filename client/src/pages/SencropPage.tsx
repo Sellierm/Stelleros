@@ -21,37 +21,36 @@ type SencropChartConfig = ChartConfiguration<
 >;
 
 // ── Styles ───────────────────────────────────────────────────────────────────
-// Cette page a ses propres couleurs (proches de la charte, pas identiques) et
-// son propre thème sombre : reprises telles quelles de l'ancien SencropPage.css.
+// Couleurs de la charte (theme.css) : le thème sombre suit tout seul.
 
 /** Panneau translucide (graphiques, paramètres, dates). */
 const panel =
-  "box-border rounded-[22px] border border-solid border-[rgba(255,255,255,0.78)] bg-[rgba(255,255,255,0.82)] shadow-[0_18px_48px_rgba(39,83,67,0.1)] backdrop-blur-[16px] dark:border-[rgba(196,235,218,0.14)] dark:bg-[rgba(21,39,34,0.88)]";
+  "box-border rounded-[22px] border border-solid border-panel-border bg-panel shadow-panel backdrop-blur-[16px]";
 
-/** Intitulé en capitales (vert fixe, y compris en thème sombre). */
+/** Intitulé en capitales. */
 const kicker =
-  "text-[10px] font-extrabold tracking-[0.16em] text-[#1e8f72] uppercase";
+  "text-[10px] font-extrabold tracking-[0.16em] text-accent uppercase";
 
 /** Pastille d'icône verte. */
-const iconBadge = "grid place-items-center bg-[rgba(30,143,114,0.1)] text-[#1e8f72]";
+const iconBadge = "grid place-items-center bg-accent-soft text-accent";
 
 const summaryCard =
-  "flex min-w-0 items-center gap-[11px] rounded-2xl border border-solid border-[rgba(255,255,255,0.78)] bg-[rgba(255,255,255,0.7)] px-2.5 py-[7px] shadow-[0_10px_28px_rgba(39,83,67,0.07)] dark:border-[rgba(196,235,218,0.14)] dark:bg-[rgba(21,39,34,0.88)]";
-const summaryLabel = "block truncate text-[10px] font-bold text-[#6f837c]";
-const summaryValue = "mt-[3px] block text-[15px] text-[#17312a] dark:text-[#e2f0e9]";
+  "flex min-w-0 items-center gap-[11px] rounded-2xl border border-solid border-panel-border bg-panel-soft px-2.5 py-[7px] shadow-panel-soft";
+const summaryLabel = "block truncate text-[10px] font-bold text-muted";
+const summaryValue = "mt-[3px] block text-[15px] text-ink";
 
 /** Chart.js fixe la taille du canevas en style en ligne : !important. */
 const chartCanvas = "h-full! w-full!";
 
 const controlLabel = "mb-[3px] block";
-const controlText = "m-0 text-[11px] font-bold text-[#6f837c]";
+const controlText = "m-0 text-[11px] font-bold text-muted";
 
 /** Listes déroulantes et champs date. */
 const field = cn(
-  "box-border w-full cursor-pointer rounded-[11px] border border-solid border-[rgba(30,143,114,0.18)] bg-[rgba(247,252,249,0.9)] px-[9px] py-[7px]",
-  "text-left font-[inherit] text-[12px] font-bold text-[#17312a] dark:bg-[rgba(15,29,25,0.88)] dark:text-[#e2f0e9]",
+  "box-border w-full cursor-pointer rounded-[11px] border border-solid border-input-border bg-input px-[9px] py-[7px]",
+  "text-left font-[inherit] text-[12px] font-bold text-ink",
   "transition-[border-color,box-shadow] duration-160",
-  "focus:border-[#1e8f72] focus:shadow-[0_0_0_3px_rgba(30,143,114,0.14)] focus:outline-none",
+  "focus:border-accent focus:ring-3 focus:ring-accent/16 focus:outline-none",
   "[&::-webkit-date-and-time-value]:m-0 [&::-webkit-date-and-time-value]:text-left",
 );
 
@@ -530,7 +529,7 @@ export default function SencropPage() {
   }, []);
 
   return (
-    <div className="flex h-screen min-h-0 flex-col overflow-hidden text-[#17312a] [background:radial-gradient(circle_at_8%_8%,rgba(174,226,205,0.35),transparent_28%),#eef5f1] le-1000:h-auto le-1000:min-h-screen le-1000:overflow-y-auto dark:text-[#e2f0e9] dark:[background:#13231f]">
+    <div className="flex h-screen min-h-0 flex-col overflow-hidden bg-app-page text-ink le-1000:h-auto le-1000:min-h-screen le-1000:overflow-y-auto">
       <Nav />
       <main className="mx-auto box-border flex h-full min-h-0 w-full max-w-[1480px] min-w-0 flex-auto flex-col px-[clamp(18px,4vw,64px)] pt-2.5 pb-3 le-1000:h-auto le-1000:min-h-[calc(100vh-56px)] le-1000:py-3.5 le-640:px-3.5 le-640:py-3">
         <section className="grid min-h-0 flex-auto grid-cols-2 gap-3 le-1000:grid-cols-[1fr] le-1000:grid-rows-2" aria-label="Graphiques météo">
