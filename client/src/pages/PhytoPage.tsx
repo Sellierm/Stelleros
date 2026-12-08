@@ -456,13 +456,13 @@ function ApplicationForm({
                         fieldBase,
                         "w-auto flex-[0_1_120px]",
                         hasError
-                          ? "border-danger ring-3 ring-[rgba(181,68,58,0.14)]"
+                          ? "border-danger ring-3 ring-danger/14"
                           : "border-input-border",
                       )}
                     />
                     <button
                       type="button"
-                      className="shrink-0 cursor-pointer rounded-[10px] border-0 bg-[rgba(181,68,58,0.12)] px-3 py-2 font-bold text-danger hover:bg-danger hover:text-white"
+                      className="shrink-0 cursor-pointer rounded-[10px] border-0 bg-danger/12 px-3 py-2 font-bold text-danger hover:bg-danger hover:text-white"
                       onClick={() => removeProduct(idx)}
                       aria-label="Retirer le produit"
                     >
@@ -918,7 +918,7 @@ export default function PhytoPage() {
                             ✏️
                           </button>
                           <button
-                            className={cn(iconBtn, "hover:bg-[rgba(198,40,40,0.14)]")}
+                            className={cn(iconBtn, "hover:bg-danger/14")}
                             onClick={() => deleteProduct(product)}
                             title="Supprimer"
                           >
@@ -932,7 +932,7 @@ export default function PhytoPage() {
                         </span>
                       </div>
                       {lowStock && (
-                        <div className="mt-2.5 w-fit rounded-full bg-[rgba(255,193,7,0.16)] px-2.5 py-1 text-[11px] font-bold text-warning">
+                        <div className="mt-2.5 w-fit rounded-full bg-warning/16 px-2.5 py-1 text-[11px] font-bold text-warning">
                           Stock bas
                         </div>
                       )}
@@ -1051,7 +1051,7 @@ export default function PhytoPage() {
                           ✏️
                         </button>
                         <button
-                          className={cn(iconBtn, "hover:bg-[rgba(198,40,40,0.14)]")}
+                          className={cn(iconBtn, "hover:bg-danger/14")}
                           onClick={() => deleteApplication(application)}
                           title="Supprimer"
                         >
@@ -1105,7 +1105,7 @@ export default function PhytoPage() {
               <Button
                 variant="ghost"
                 size="sm"
-                className="whitespace-nowrap text-[#ff9800]!"
+                className="whitespace-nowrap text-warning!"
                 onClick={() => confirmDeleteApplication(false)}
               >
                 Non, garder la déduction
