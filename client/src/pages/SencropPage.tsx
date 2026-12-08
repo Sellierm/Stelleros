@@ -11,7 +11,6 @@ import usePageMeta from "../hooks/usePageMeta";
 import type { DayWindow, SencropRawRow, WeatherSummary } from "../types/api";
 import { cn } from "../components/ui/cn";
 
-type ChartHandle = Pick<Chart, "destroy">;
 // Les créneaux sans mesure restent à undefined (trou dans la courbe).
 type ChartValues = (number | undefined)[];
 type SencropChartConfig = ChartConfiguration<
@@ -19,6 +18,7 @@ type SencropChartConfig = ChartConfiguration<
   ChartValues,
   string
 >;
+type SencropChart = Chart<"line" | "bar", ChartValues, string>;
 
 // ── Styles ───────────────────────────────────────────────────────────────────
 // Couleurs de la charte (theme.css) : le thème sombre suit tout seul.
@@ -38,6 +38,26 @@ const summaryCard =
   "flex min-w-0 items-center gap-[11px] rounded-2xl border border-solid border-panel-border bg-panel-soft px-2.5 py-[7px] shadow-panel-soft";
 const summaryLabel = "block truncate text-[10px] font-bold text-muted";
 const summaryValue = "mt-[3px] block text-[15px] text-ink";
+
+/**
+ * Applique les couleurs du thème courant (variables CSS de theme.css) au titre,
+ * à la légende et aux axes d'un graphique, puis le redessine.
+ */
+function applyChartTheme(chart: SencropChart) {
+  const css = getComputedStyle(document.documentElement);
+  const ink = css.getPropertyValue("--app-ink").trim();
+  const muted = css.getPropertyValue("--app-muted").trim();
+  const line = css.getPropertyValue("--app-line").trim();
+  const { plugins, scales } = chart.options;
+  if (plugins?.title) plugins.title.color = ink;
+  if (plugins?.legend?.labels) plugins.legend.labels.color = muted;
+  for (const scale of Object.values(scales ?? {})) {
+    if (!scale) continue;
+    if (scale.ticks) scale.ticks.color = muted;
+    if (scale.grid) scale.grid.color = line;
+  }
+  chart.update("none");
+}
 
 /** Chart.js fixe la taille du canevas en style en ligne : !important. */
 const chartCanvas = "h-full! w-full!";
@@ -80,8 +100,8 @@ export default function SencropPage() {
   const socket = useSocket();
   const chart1Ref = useRef<HTMLCanvasElement>(null);
   const chart2Ref = useRef<HTMLCanvasElement>(null);
-  const chartInst1 = useRef<ChartHandle | null>(null);
-  const chartInst2 = useRef<ChartHandle | null>(null);
+  const chartInst1 = useRef<SencropChart | null>(null);
+  const chartInst2 = useRef<SencropChart | null>(null);
   const day1Ref = useRef(today);
   const day2Ref = useRef(today);
   const summaryRequestRef = useRef(0);
@@ -167,6 +187,20 @@ export default function SencropPage() {
     });
   };
 
+  // Bascule clair / sombre (classe `dark-theme` sur <html>) : on recolore.
+  useEffect(() => {
+    const observer = new MutationObserver(() => {
+      for (const chart of [chartInst1.current, chartInst2.current]) {
+        if (chart) applyChartTheme(chart);
+      }
+    });
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+    return () => observer.disconnect();
+  }, []);
+
   // ── Socket listeners ────────────────────────────────────────────────────────
 
   useEffect(() => {
@@ -174,13 +208,15 @@ export default function SencropPage() {
 
     const drawChart = (
       canvasRef: RefObject<HTMLCanvasElement | null>,
-      instRef: RefObject<ChartHandle | null>,
+      instRef: RefObject<SencropChart | null>,
       config: SencropChartConfig,
     ) => {
       import("chart.js/auto").then(({ default: Chart }) => {
         if (instRef.current) instRef.current.destroy();
         if (!canvasRef.current) return;
-        instRef.current = new Chart(canvasRef.current, config);
+        const chart = new Chart(canvasRef.current, config);
+        instRef.current = chart;
+        applyChartTheme(chart);
       });
     };
 
