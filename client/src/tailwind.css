@@ -21,6 +21,7 @@
 @source "./pages/SencropPage.tsx";
 @source "./pages/GpsPage.tsx";
 @source "./pages/LoginPage.tsx";
+@source "./pages/PhytoPage.tsx";
 
 /* Le thème sombre reste piloté par la classe html.dark-theme (cf. main.tsx). */
 @custom-variant dark (&:where(.dark-theme, .dark-theme *));
@@ -33,6 +34,7 @@
  * déclaration, et le seuil le plus étroit doit l'emporter (le-640 sur le-1000).
  */
 @custom-variant le-1000 (@media (max-width: 1000px));
+@custom-variant le-900 (@media (max-width: 900px));
 @custom-variant le-820 (@media (max-width: 820px));
 @custom-variant le-700 (@media (max-width: 700px));
 @custom-variant le-640 (@media (max-width: 640px));
@@ -87,4 +89,12 @@
   background:
     radial-gradient(circle at 10% 12%, var(--app-bg-glow), transparent 30%),
     var(--app-bg);
+}
+
+/* Loupe verte à gauche des champs de recherche. */
+@utility bg-search-icon {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%231e8f72' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: 14px center;
+  background-size: 16px;
 }
