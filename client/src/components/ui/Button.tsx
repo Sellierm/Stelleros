@@ -7,6 +7,7 @@ const variants = {
 } as const;
 
 const sizes = {
+  sm: "gap-1.5 px-3.5 py-[9px] rounded-[11px] text-xs",
   md: "gap-1.5 px-4 py-2.5 rounded-[11px] text-xs",
   lg: "gap-2 p-[13px] rounded-xl text-sm",
 } as const;

@@ -18,7 +18,11 @@ import type {
   ProductPayload,
   RawApplication,
 } from "../types/api";
-import "./PhytoPage.css";
+import { Button } from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import { cn } from "../components/ui/cn";
+import { Kicker } from "../components/ui/Kicker";
+import { Page } from "../components/ui/Page";
 
 type ModalState =
   | { kind: "add-product" }
@@ -60,6 +64,71 @@ const PRODUCT_CATEGORIES = [
 
 const PRODUCT_UNITS = ["L", "kg", "g", "ml"];
 
+// ── Styles ───────────────────────────────────────────────────────────────────
+
+const panel = "flex min-h-0 w-1/2 flex-col le-900:min-h-[380px] le-900:w-full";
+const panelHeader =
+  "flex items-center justify-between gap-3 border-0 border-b border-solid border-line px-[18px] pt-4 pb-3";
+const panelTitle = "m-0 text-[17px] tracking-[-0.02em] text-ink";
+const panelSubtitle = "text-xs text-muted";
+const headerActions = "flex gap-2";
+
+const toolbar = "flex shrink-0 flex-wrap gap-2.5 px-4 pt-3.5 pb-0.5";
+const toolbarField =
+  "box-border min-h-11 rounded-[11px] border border-solid border-input-border bg-input py-[9px] font-[inherit] text-sm font-semibold text-ink transition-[border-color,box-shadow] duration-160 ease-in-out focus:border-accent focus:ring-3 focus:ring-accent/16 focus:outline-none";
+const toolbarSearch = cn(
+  toolbarField,
+  "w-full min-w-0 flex-[1_1_220px] bg-search-icon pr-[11px] pl-10",
+);
+const toolbarSelect = cn(
+  toolbarField,
+  "w-auto min-w-[140px] flex-[0_1_180px] cursor-pointer px-[11px]",
+);
+
+const list = "flex flex-col gap-2 overflow-y-auto px-3.5 pt-3 pb-3.5";
+const card =
+  "rounded-[14px] border border-solid border-transparent bg-panel-soft px-3.5 py-3 transition-[background-color,border-color,transform] duration-160 ease-in-out";
+const cardTop = "flex justify-between gap-3";
+const cardTitle = "text-sm font-bold text-ink";
+const metaRow = "mt-1.5 flex flex-wrap gap-2 text-xs text-muted";
+const cardActions = "flex shrink-0 gap-1";
+const iconBtn =
+  "cursor-pointer rounded-lg border-0 bg-transparent px-1.5 py-1 text-[15px]";
+const notes =
+  "mt-2 border-0 border-t border-solid border-line pt-2 text-xs text-muted";
+const empty = "p-6 text-[13px] text-muted";
+const emptyCenter = cn(empty, "flex h-full items-center justify-center text-center");
+
+const badge =
+  "inline-flex items-center rounded-full px-[9px] py-[3px] text-[11px] font-bold";
+const neutralBadge =
+  "bg-[rgba(33,150,243,0.15)] text-[#0d47a1] dark:text-[#9ccaff]";
+const BADGE_COLORS: Record<string, string> = {
+  herbicide: "bg-[rgba(76,175,80,0.18)] text-[#1b5e20] dark:text-[#9be3a0]",
+  fongicide: "bg-[rgba(255,152,0,0.18)] text-[#b85400] dark:text-[#ffc27a]",
+  insecticide: "bg-[rgba(244,67,54,0.16)] text-[#b71c1c] dark:text-[#ff9b91]",
+  adjuvant: neutralBadge,
+  biostimulant: neutralBadge,
+  "engrais-foliaire": neutralBadge,
+  autre: neutralBadge,
+};
+
+const formLayout = "flex flex-col gap-3.5";
+const formRow = "flex flex-col gap-1.5";
+const formRow2 = "flex gap-3 le-900:flex-col";
+const formLabel =
+  "text-[10px] font-extrabold tracking-[0.14em] text-accent uppercase";
+/** Champ de formulaire, sans largeur ni couleur de bordure (posées à part). */
+const fieldBase =
+  "box-border rounded-[11px] border border-solid bg-input px-[11px] py-[9px] font-[inherit] text-[13px] text-ink focus:border-accent focus:ring-3 focus:ring-accent/16 focus:outline-none";
+const field = cn(fieldBase, "w-full border-input-border");
+const formActions = "flex justify-end gap-2.5";
+
+/** Corps des fenêtres de confirmation et d'erreur. */
+const dialogBody = "p-5";
+const dialogText = "mb-5 text-sm";
+const dialogActions = "flex justify-end gap-2.5";
+
 function fmtDate(value: string | null) {
   if (!value) return "—";
   return new Date(value).toLocaleDateString("fr-FR");
@@ -74,9 +143,10 @@ function normalizeSearch(value: string | null) {
 }
 
 function categoryClass(category: string | null) {
-  return `pp-badge pp-badge-${String(category || "autre")
+  const key = String(category || "autre")
     .toLowerCase()
-    .replaceAll(" ", "-")}`;
+    .replaceAll(" ", "-");
+  return cn(badge, BADGE_COLORS[key]);
 }
 
 function hasProduct(
@@ -97,15 +167,26 @@ interface ModalProps {
 
 function Modal({ title, onClose, children }: ModalProps) {
   return (
-    <div className="pp-overlay" onClick={onClose}>
-      <div className="pp-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="pp-modal-header">
+    <div
+      className="fixed inset-0 z-[1000] flex items-center justify-center bg-[rgba(9,22,18,0.5)] p-5 backdrop-blur-[4px]"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[90vh] w-full max-w-[560px] overflow-hidden rounded-card border border-solid border-panel-border bg-panel-solid text-ink shadow-[0_24px_64px_rgba(0,0,0,0.28)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between border-0 border-b border-solid border-line px-5 py-4 text-[15px] font-bold">
           <span>{title}</span>
-          <button className="pp-close-btn" onClick={onClose}>
+          <button
+            className="cursor-pointer rounded-lg border-0 bg-transparent px-2 py-1 text-lg text-muted hover:bg-accent-soft hover:text-ink"
+            onClick={onClose}
+          >
             ✕
           </button>
         </div>
-        <div className="pp-modal-body">{children}</div>
+        <div className="max-h-[calc(90vh-60px)] overflow-y-auto p-5">
+          {children}
+        </div>
       </div>
     </div>
   );
@@ -137,43 +218,53 @@ function ProductForm({ initial, onSubmit, onCancel }: ProductFormProps) {
 
   return (
     <form
-      className="pp-form"
+      className={formLayout}
       onSubmit={(e) => {
         e.preventDefault();
         onSubmit(form);
       }}
     >
-      <div className="pp-form-row">
-        <label>Nom du produit *</label>
+      <div className={formRow}>
+        <label className={formLabel}>Nom du produit *</label>
         <input
+          className={field}
           required
           value={form.name}
           onChange={set("name")}
           placeholder="ex: Atlantis WG"
         />
       </div>
-      <div className="pp-form-row2">
-        <div className="pp-form-row">
-          <label>Catégorie</label>
-          <select value={form.category} onChange={set("category")}>
+      <div className={formRow2}>
+        <div className={formRow}>
+          <label className={formLabel}>Catégorie</label>
+          <select
+            className={field}
+            value={form.category}
+            onChange={set("category")}
+          >
             {PRODUCT_CATEGORIES.map((c) => (
               <option key={c}>{c}</option>
             ))}
           </select>
         </div>
-        <div className="pp-form-row">
-          <label>Unité</label>
-          <select value={form.unit} onChange={set("unit")}>
+        <div className={formRow}>
+          <label className={formLabel}>Unité</label>
+          <select
+            className={field}
+            value={form.unit}
+            onChange={set("unit")}
+          >
             {PRODUCT_UNITS.map((u) => (
               <option key={u}>{u}</option>
             ))}
           </select>
         </div>
       </div>
-      <div className="pp-form-row2">
-        <div className="pp-form-row">
-          <label>Stock</label>
+      <div className={formRow2}>
+        <div className={formRow}>
+          <label className={formLabel}>Stock</label>
           <input
+            className={field}
             type="number"
             min={0}
             step="0.01"
@@ -183,26 +274,28 @@ function ProductForm({ initial, onSubmit, onCancel }: ProductFormProps) {
           />
         </div>
       </div>
-      <div className="pp-form-row">
-        <label>Notes</label>
+      <div className={formRow}>
+        <label className={formLabel}>Notes</label>
         <textarea
+          className={cn(field, "resize-y")}
           rows={3}
           value={form.notes}
           onChange={set("notes")}
           placeholder="Observations, cultures concernées, précautions..."
         />
       </div>
-      <div className="pp-form-actions">
-        <button
-          type="button"
-          className="pp-btn pp-btn-ghost"
+      <div className={formActions}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="whitespace-nowrap"
           onClick={onCancel}
         >
           Annuler
-        </button>
-        <button type="submit" className="pp-btn pp-btn-primary">
+        </Button>
+        <Button type="submit" size="sm" className="whitespace-nowrap">
           Enregistrer
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -299,10 +392,11 @@ function ApplicationForm({
   };
 
   return (
-    <form className="pp-form" onSubmit={handleSubmit}>
-      <div className="pp-form-row">
-        <label>Date *</label>
+    <form className={formLayout} onSubmit={handleSubmit}>
+      <div className={formRow}>
+        <label className={formLabel}>Date *</label>
         <input
+          className={field}
           required
           type="date"
           value={date}
@@ -310,11 +404,11 @@ function ApplicationForm({
         />
       </div>
 
-      <div className="pp-form-row">
-        <label>Produits et doses *</label>
-        <div className="pp-product-picker">
+      <div className={formRow}>
+        <label className={formLabel}>Produits et doses *</label>
+        <div className="mb-1 rounded-xl border border-solid border-line bg-panel-soft p-2.5">
           {selectedProducts.length === 0 ? (
-            <div className="pp-muted">Aucun produit sélectionné</div>
+            <div className="text-muted">Aucun produit sélectionné</div>
           ) : (
             selectedProducts.map((sp, idx) => {
               const product = products.find(
@@ -324,20 +418,24 @@ function ApplicationForm({
               return (
                 <div
                   key={idx}
-                  style={{
-                    marginBottom:
-                      idx === selectedProducts.length - 1 ? "0" : "8px",
-                  }}
+                  className={cn(idx < selectedProducts.length - 1 && "mb-2")}
                 >
                   <div
-                    className={`pp-product-row ${hasError ? "pp-product-row-error" : ""}`}
+                    className={cn(
+                      "flex flex-wrap items-start gap-2",
+                      hasError &&
+                        "border-0 border-b-2 border-solid border-danger pb-2",
+                    )}
                   >
                     <select
                       value={sp.product_id}
                       onChange={(e) =>
                         updateProduct(idx, "product_id", e.target.value)
                       }
-                      className="pp-product-select"
+                      className={cn(
+                        fieldBase,
+                        "w-auto min-w-[150px] flex-[1_1_auto] border-input-border",
+                      )}
                     >
                       {products.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -354,36 +452,44 @@ function ApplicationForm({
                       onChange={(e) =>
                         updateProduct(idx, "quantity_used", e.target.value)
                       }
-                      className="pp-quantity-input"
+                      className={cn(
+                        fieldBase,
+                        "w-auto flex-[0_1_120px]",
+                        hasError
+                          ? "border-danger ring-3 ring-danger/14"
+                          : "border-input-border",
+                      )}
                     />
                     <button
                       type="button"
-                      className="pp-remove-btn"
+                      className="shrink-0 cursor-pointer rounded-[10px] border-0 bg-danger/12 px-3 py-2 font-bold text-danger hover:bg-danger hover:text-white"
                       onClick={() => removeProduct(idx)}
                       aria-label="Retirer le produit"
                     >
                       ✕
                     </button>
                   </div>
-                  {hasError && <div className="pp-field-error">{hasError}</div>}
+                  {hasError && <div className="mt-1 text-xs font-semibold text-danger">{hasError}</div>}
                 </div>
               );
             })
           )}
         </div>
-        <button
-          type="button"
-          className="pp-btn pp-btn-ghost"
+        <Button
+          variant="ghost"
+          size="sm"
+          className="whitespace-nowrap"
           onClick={addProduct}
           disabled={products.length === 0}
         >
           + Ajouter un produit
-        </button>
+        </Button>
       </div>
 
-      <div className="pp-form-row">
-        <label>Notes</label>
+      <div className={formRow}>
+        <label className={formLabel}>Notes</label>
         <textarea
+          className={cn(field, "resize-y")}
           rows={3}
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
@@ -391,17 +497,18 @@ function ApplicationForm({
         />
       </div>
 
-      <div className="pp-form-actions">
-        <button
-          type="button"
-          className="pp-btn pp-btn-ghost"
+      <div className={formActions}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="whitespace-nowrap"
           onClick={onCancel}
         >
           Annuler
-        </button>
-        <button type="submit" className="pp-btn pp-btn-primary">
+        </Button>
+        <Button type="submit" size="sm" className="whitespace-nowrap">
           Enregistrer
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -707,59 +814,62 @@ export default function PhytoPage() {
   // ─── Render ──────────────────────────────────────────────────
 
   return (
-    <div className="phyto-page app-page">
+    <Page>
       <Nav />
-      <div className="pp-page">
-        <div className="pp-summary-grid">
-          <div className="pp-summary-card">
-            <span className="pp-summary-label">Produits</span>
-            <strong>{products.length}</strong>
+      <div className="mx-auto box-border flex w-[min(1480px,100%)] flex-col gap-3.5 px-[clamp(14px,3vw,40px)] pt-[18px] pb-6">
+        <div className="grid grid-cols-4 gap-3 le-900:grid-cols-2">
+          <div className="flex flex-col gap-1 rounded-2xl border border-solid border-panel-border bg-panel px-4 py-3 shadow-panel-soft">
+            <Kicker>Produits</Kicker>
+            <strong className="text-2xl tracking-[-0.02em] text-ink">{products.length}</strong>
           </div>
-          <div className="pp-summary-card">
-            <span className="pp-summary-label">Alertes stock</span>
-            <strong>{stats.lowStockCount}</strong>
+          <div className="flex flex-col gap-1 rounded-2xl border border-solid border-panel-border bg-panel px-4 py-3 shadow-panel-soft">
+            <Kicker>Alertes stock</Kicker>
+            <strong className="text-2xl tracking-[-0.02em] text-ink">{stats.lowStockCount}</strong>
           </div>
         </div>
 
-        <div className="pp-layout">
+        <div className="flex min-h-0 flex-1 gap-3.5 le-900:flex-col">
           {/* ── Produits ── */}
-          <section className="pp-panel pp-panel-left">
-            <div className="pp-panel-header">
+          <Card as="section" className={panel}>
+            <div className={panelHeader}>
               <div>
-                <h2>Produits phyto</h2>
-                <span className="pp-panel-subtitle">Stock et notes</span>
+                <h2 className={panelTitle}>Produits phyto</h2>
+                <span className={panelSubtitle}>Stock et notes</span>
               </div>
-              <div className="pp-header-actions">
+              <div className={headerActions}>
                 {!loading && products.length > 0 && (
-                  <button
-                    className="pp-btn pp-btn-ghost"
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="whitespace-nowrap"
                     onClick={handleExportProductsCsv}
                     disabled={exporting}
                     title="Exporter en CSV"
                   >
                     {exporting ? "Export…" : "⬇ CSV"}
-                  </button>
+                  </Button>
                 )}
-                <button
-                  className="pp-btn pp-btn-primary"
+                <Button
+                  size="sm"
+                  className="whitespace-nowrap"
                   onClick={() => setModal({ kind: "add-product" })}
                 >
                   + Produit
-                </button>
+                </Button>
               </div>
             </div>
 
             {!loading && products.length > 0 && (
-              <div className="pp-toolbar">
+              <div className={toolbar}>
                 <input
                   type="text"
-                  className="app-input pp-toolbar-search"
+                  className={toolbarSearch}
                   placeholder="Chercher un produit..."
                   value={searchProducts}
                   onChange={(e) => setSearchProducts(e.target.value)}
                 />
                 <select
-                  className="app-input pp-toolbar-select"
+                  className={toolbarSelect}
                   value={sortProductsBy}
                   onChange={(e) => setSortProductsBy(e.target.value)}
                 >
@@ -770,36 +880,36 @@ export default function PhytoPage() {
             )}
 
             {loading ? (
-              <div className="pp-empty">Chargement…</div>
+              <div className={empty}>Chargement…</div>
             ) : products.length === 0 ? (
-              <div className="pp-empty">Aucun produit enregistré.</div>
+              <div className={empty}>Aucun produit enregistré.</div>
             ) : filteredProducts.length === 0 ? (
-              <div className="pp-empty">
+              <div className={empty}>
                 Aucun produit ne correspond à la recherche.
               </div>
             ) : (
-              <div className="pp-product-list">
+              <div className={list}>
                 {filteredProducts.map((product) => {
                   const lowStock =
                     Number(product.stock || 0) > 0 &&
                     Number(product.stock || 0) <= 5;
                   return (
-                    <article key={product.id} className="pp-product-card">
-                      <div className="pp-product-card-top">
+                    <article key={product.id} className={cn(card, "cursor-pointer hover:translate-x-[3px] hover:bg-accent-soft")}>
+                      <div className={cardTop}>
                         <div>
-                          <div className="pp-product-name">{product.name}</div>
-                          <div className="pp-product-meta-row">
+                          <div className={cardTitle}>{product.name}</div>
+                          <div className={metaRow}>
                             <span className={categoryClass(product.category)}>
                               {product.category}
                             </span>
                           </div>
                         </div>
                         <div
-                          className="pp-card-actions"
+                          className={cardActions}
                           onClick={(e) => e.stopPropagation()}
                         >
                           <button
-                            className="pp-icon-btn"
+                            className={cn(iconBtn, "hover:bg-accent-soft")}
                             onClick={() =>
                               setModal({ kind: "edit-product", product })
                             }
@@ -808,7 +918,7 @@ export default function PhytoPage() {
                             ✏️
                           </button>
                           <button
-                            className="pp-icon-btn pp-icon-btn-danger"
+                            className={cn(iconBtn, "hover:bg-danger/14")}
                             onClick={() => deleteProduct(product)}
                             title="Supprimer"
                           >
@@ -816,68 +926,71 @@ export default function PhytoPage() {
                           </button>
                         </div>
                       </div>
-                      <div className="pp-product-meta-row">
+                      <div className={metaRow}>
                         <span>
                           Stock: {product.stock || 0} {product.unit || ""}
                         </span>
                       </div>
                       {lowStock && (
-                        <div className="pp-alert pp-alert-warning">
+                        <div className="mt-2.5 w-fit rounded-full bg-warning/16 px-2.5 py-1 text-[11px] font-bold text-warning">
                           Stock bas
                         </div>
                       )}
                       {product.notes && (
-                        <div className="pp-notes">{product.notes}</div>
+                        <div className={notes}>{product.notes}</div>
                       )}
                     </article>
                   );
                 })}
               </div>
             )}
-          </section>
+          </Card>
 
           {/* ── Interventions ── */}
-          <section className="pp-panel pp-panel-right">
-            <div className="pp-panel-header">
+          <Card as="section" className={panel}>
+            <div className={panelHeader}>
               <div>
-                <h2>Interventions</h2>
-                <span className="pp-panel-subtitle">
+                <h2 className={panelTitle}>Interventions</h2>
+                <span className={panelSubtitle}>
                   Historique de tous les traitements
                 </span>
               </div>
-              <div className="pp-header-actions">
+              <div className={headerActions}>
                 {/* ✅ Bouton export CSV */}
                 {applications.length > 0 && (
-                  <button
-                    className="pp-btn pp-btn-ghost"
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="whitespace-nowrap"
                     onClick={handleExportCsv}
                     disabled={exporting}
                     title="Exporter en CSV"
                   >
                     {exporting ? "Export…" : "⬇ CSV"}
-                  </button>
+                  </Button>
                 )}
-                <button
-                  className="pp-btn pp-btn-primary"
+                <Button
+                  size="sm"
+                  className="whitespace-nowrap"
                   onClick={() => setModal({ kind: "add-application" })}
                   disabled={products.length === 0}
                 >
                   + Intervention
-                </button>
+                </Button>
               </div>
             </div>
 
             {!loading && applications.length > 0 && (
-              <div className="pp-toolbar">
+              <div className={toolbar}>
                 <input
                   type="text"
-                  className="app-input pp-toolbar-search"
+                  className={toolbarSearch}
                   placeholder="Chercher une intervention..."
                   value={searchApplications}
                   onChange={(e) => setSearchApplications(e.target.value)}
                 />
                 <select
-                  className="app-input pp-toolbar-select"
+                  className={toolbarSelect}
                   value={filterApplicationsYear}
                   onChange={(e) => setFilterApplicationsYear(e.target.value)}
                 >
@@ -892,44 +1005,44 @@ export default function PhytoPage() {
             )}
 
             {products.length === 0 ? (
-              <div className="pp-empty pp-empty-center">
+              <div className={emptyCenter}>
                 Ajoute d'abord un produit pour enregistrer une intervention.
               </div>
             ) : loading ? (
-              <div className="pp-empty">Chargement…</div>
+              <div className={empty}>Chargement…</div>
             ) : applications.length === 0 ? (
-              <div className="pp-empty pp-empty-center">
+              <div className={emptyCenter}>
                 Aucune intervention enregistrée.
               </div>
             ) : filteredApplications.length === 0 ? (
-              <div className="pp-empty pp-empty-center">
+              <div className={emptyCenter}>
                 Aucune intervention ne correspond à la recherche.
               </div>
             ) : (
-              <div className="pp-application-list">
+              <div className={list}>
                 {filteredApplications.map((application) => (
-                  <article key={application.id} className="pp-application-card">
-                    <div className="pp-application-top">
+                  <article key={application.id} className={card}>
+                    <div className={cardTop}>
                       <div>
-                        <div className="pp-application-title">
+                        <div className={cardTitle}>
                           {fmtDate(application.date)}
                         </div>
-                        <div className="pp-product-meta-row">
+                        <div className={metaRow}>
                           {application.products
                             .filter(hasProduct)
                             .map((p, idx) => (
                               <span
                                 key={idx}
-                                className="pp-badge pp-badge-neutral"
+                                className={cn(badge, neutralBadge)}
                               >
                                 {p.product_name || "Produit supprimé"}
                               </span>
                             ))}
                         </div>
                       </div>
-                      <div className="pp-card-actions">
+                      <div className={cardActions}>
                         <button
-                          className="pp-icon-btn"
+                          className={cn(iconBtn, "hover:bg-accent-soft")}
                           onClick={() =>
                             setModal({ kind: "edit-application", application })
                           }
@@ -938,7 +1051,7 @@ export default function PhytoPage() {
                           ✏️
                         </button>
                         <button
-                          className="pp-icon-btn pp-icon-btn-danger"
+                          className={cn(iconBtn, "hover:bg-danger/14")}
                           onClick={() => deleteApplication(application)}
                           title="Supprimer"
                         >
@@ -947,10 +1060,10 @@ export default function PhytoPage() {
                       </div>
                     </div>
                     {application.products.filter(hasProduct).map((p, idx) => (
-                      <div key={idx} className="pp-product-meta-row">
+                      <div key={idx} className={metaRow}>
                         <span>{p.product_name}</span>
                         {p.quantity_used != null && (
-                          <span className="pp-inline-meta">
+                          <span className="text-xs text-muted">
                             — {p.quantity_used}{" "}
                             {products.find((pr) => pr.id === p.product_id)
                               ?.unit || ""}
@@ -959,13 +1072,13 @@ export default function PhytoPage() {
                       </div>
                     ))}
                     {application.notes ? (
-                      <div className="pp-notes">{application.notes}</div>
+                      <div className={notes}>{application.notes}</div>
                     ) : null}
                   </article>
                 ))}
               </div>
             )}
-          </section>
+          </Card>
         </div>
       </div>
 
@@ -975,37 +1088,35 @@ export default function PhytoPage() {
           title="Supprimer l'intervention"
           onClose={() => setDeleteContext(null)}
         >
-          <div style={{ padding: "20px" }}>
-            <p style={{ marginBottom: "20px", fontSize: "14px" }}>
+          <div className={dialogBody}>
+            <p className={dialogText}>
               Voulez-vous rétablir le stock des produits utilisés dans
               l'intervention du <strong>{fmtDate(deleteContext.date)}</strong> ?
             </p>
-            <div
-              style={{
-                display: "flex",
-                gap: "10px",
-                justifyContent: "flex-end",
-              }}
-            >
-              <button
-                className="pp-btn pp-btn-ghost"
+            <div className={dialogActions}>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="whitespace-nowrap"
                 onClick={() => setDeleteContext(null)}
               >
                 Annuler
-              </button>
-              <button
-                className="pp-btn pp-btn-ghost"
-                style={{ color: "#ff9800" }}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="whitespace-nowrap text-warning!"
                 onClick={() => confirmDeleteApplication(false)}
               >
                 Non, garder la déduction
-              </button>
-              <button
-                className="pp-btn pp-btn-primary"
+              </Button>
+              <Button
+                size="sm"
+                className="whitespace-nowrap"
                 onClick={() => confirmDeleteApplication(true)}
               >
                 Oui, rétablir le stock
-              </button>
+              </Button>
             </div>
           </div>
         </Modal>
@@ -1060,16 +1171,17 @@ export default function PhytoPage() {
           title={alertContext.title || "Erreur"}
           onClose={alertContext.onClose}
         >
-          <div style={{ padding: "20px", textAlign: "center" }}>
-            <p style={{ marginBottom: "20px", fontSize: "14px" }}>
+          <div className={cn(dialogBody, "text-center")}>
+            <p className={dialogText}>
               {alertContext.message}
             </p>
-            <button
-              className="pp-btn pp-btn-primary"
+            <Button
+              size="sm"
+              className="whitespace-nowrap"
               onClick={alertContext.onClose}
             >
               Fermer
-            </button>
+            </Button>
           </div>
         </Modal>
       )}
@@ -1079,33 +1191,30 @@ export default function PhytoPage() {
           title={alertContext.title || "Confirmation"}
           onClose={alertContext.onCancel}
         >
-          <div style={{ padding: "20px" }}>
-            <p style={{ marginBottom: "20px", fontSize: "14px" }}>
+          <div className={dialogBody}>
+            <p className={dialogText}>
               {alertContext.message}
             </p>
-            <div
-              style={{
-                display: "flex",
-                gap: "10px",
-                justifyContent: "flex-end",
-              }}
-            >
-              <button
-                className="pp-btn pp-btn-ghost"
+            <div className={dialogActions}>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="whitespace-nowrap"
                 onClick={alertContext.onCancel}
               >
                 Annuler
-              </button>
-              <button
-                className="pp-btn pp-btn-primary"
+              </Button>
+              <Button
+                size="sm"
+                className="whitespace-nowrap"
                 onClick={alertContext.onConfirm}
               >
                 Confirmer
-              </button>
+              </Button>
             </div>
           </div>
         </Modal>
       )}
-    </div>
+    </Page>
   );
 }
