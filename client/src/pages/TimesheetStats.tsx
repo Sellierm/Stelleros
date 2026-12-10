@@ -3,7 +3,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Chart, ChartConfiguration, TooltipItem } from "chart.js";
+import { Card } from "../components/ui/Card";
+import { cn } from "../components/ui/cn";
 import { formatDuration, sumStats, type StatRow } from "../utils/timesheet";
+import * as ui from "./timesheetStyles";
 
 type BarConfig = ChartConfiguration<"bar", number[], string>;
 
@@ -204,7 +207,7 @@ function BarChart({
 
   const height = horizontal ? 48 + rows.length * 34 : 240;
   return (
-    <div className="ts-chart" style={{ height }}>
+    <div className="relative mx-3.5 mt-1 mb-0" style={{ height }}>
       <canvas ref={canvasRef} role="img" aria-label={ariaLabel} />
     </div>
   );
@@ -225,70 +228,87 @@ function StatNumbers({
 }) {
   const total = sumStats(rows);
   const showDoubled = total.doubled > 0;
-  const cells = (row: StatRow) => (
-    <>
-      <td data-label="Jours" className="ts-num">
-        {row.days}
-      </td>
-      {halves && (
-        <>
-          <td data-label="Matin" className="ts-num">
-            {formatDuration(row.morning)}
-          </td>
-          <td data-label="Après-midi" className="ts-num">
-            {formatDuration(row.afternoon)}
-          </td>
-        </>
-      )}
-      <td data-label="Heures" className="ts-num ts-day-total">
-        {formatDuration(row.total)}
-      </td>
-      <td data-label="Moy./jour" className="ts-num">
-        {formatDuration(row.days ? row.total / row.days : 0)}
-      </td>
-      {showDoubled && (
-        <td data-label="dont x2" className="ts-num">
-          {row.doubled ? formatDuration(row.doubled) : ""}
+  // Cellules chiffrées d'une ligne (foot : ligne de total du pied).
+  const cells = (row: StatRow, foot = false) => {
+    const numCell = foot ? ui.tfootNumLabelled : ui.tdNum;
+    const totalCell = foot ? ui.tfootNumLabelled : ui.tdTotal;
+    return (
+      <>
+        <td data-label="Jours" className={numCell}>
+          {row.days}
         </td>
-      )}
-    </>
-  );
+        {halves && (
+          <>
+            <td data-label="Matin" className={numCell}>
+              {formatDuration(row.morning)}
+            </td>
+            <td data-label="Après-midi" className={numCell}>
+              {formatDuration(row.afternoon)}
+            </td>
+          </>
+        )}
+        <td data-label="Heures" className={totalCell}>
+          {formatDuration(row.total)}
+        </td>
+        <td data-label="Moy./jour" className={numCell}>
+          {formatDuration(row.days ? row.total / row.days : 0)}
+        </td>
+        {showDoubled && (
+          <td data-label="dont x2" className={numCell}>
+            {row.doubled ? formatDuration(row.doubled) : ""}
+          </td>
+        )}
+      </>
+    );
+  };
 
   return (
-    <div className="ts-table-wrap">
-      <table className="ts-table ts-stat-table">
-        <thead>
+    <div className={cn(ui.tableWrap, "pt-2")}>
+      <table className={ui.table}>
+        <thead className={ui.thead}>
           <tr>
-            <th>{column}</th>
-            <th>Jours</th>
+            <th className={ui.thLeft}>{column}</th>
+            <th className={ui.thLeft}>Jours</th>
             {halves && (
               <>
-                <th>Matin</th>
-                <th>Après-midi</th>
+                <th className={ui.thLeft}>Matin</th>
+                <th className={ui.thLeft}>Après-midi</th>
               </>
             )}
-            <th>Heures</th>
-            <th>Moy./jour</th>
+            <th className={ui.thLeft}>Heures</th>
+            <th className={ui.thLeft}>Moy./jour</th>
             {showDoubled && (
-              <th title="Heures ajoutées par les cases x2">dont x2</th>
+              <th
+                className={ui.thLeft}
+                title="Heures ajoutées par les cases x2"
+              >
+                dont x2
+              </th>
             )}
           </tr>
         </thead>
-        <tbody>
+        <tbody className={ui.tbody}>
           {rows
             .filter((row) => row.days > 0)
             .map((row) => (
-              <tr key={row.key}>
-                <td className="ts-cell-date">{label(row.key)}</td>
+              <tr key={row.key} className={cn(ui.row, ui.rowIdle)}>
+                <td className={cn(ui.tdDate, "capitalize")}>
+                  {label(row.key)}
+                </td>
                 {cells(row)}
               </tr>
             ))}
         </tbody>
         {rows.length > 1 && (
-          <tfoot>
-            <tr>
-              <td>Total</td>
-              {cells(total)}
+          <tfoot className={ui.tfoot}>
+            <tr
+              className={cn(
+                ui.footRow,
+                "le-640:flex-wrap le-640:justify-start le-640:gap-x-3 le-640:gap-y-0.5",
+              )}
+            >
+              <td className={cn(ui.tfootTd, "capitalize")}>Total</td>
+              {cells(total, true)}
             </tr>
           </tfoot>
         )}
@@ -326,13 +346,15 @@ export function StatCard({
 }: StatCardProps) {
   const total = sumStats(rows);
   return (
-    <section className="app-card ts-panel ts-stat-card">
-      <div className="ts-panel-header">
+    <Card as="section" className={ui.panel}>
+      <div className={ui.panelHeader}>
         <div>
-          <h2>{title}</h2>
-          <span className="ts-subtitle">{subtitle}</span>
+          <h2 className={ui.panelTitle}>{title}</h2>
+          <span className={ui.subtitle}>{subtitle}</span>
         </div>
-        <strong className="ts-stat-total">{formatDuration(total.total)}</strong>
+        <strong className="text-xl text-ink tabular-nums">
+          {formatDuration(total.total)}
+        </strong>
       </div>
       <BarChart
         rows={rows}
@@ -345,8 +367,10 @@ export function StatCard({
           .map((r) => `${label(r.key)} ${formatDuration(r.total)}`)
           .join(", ")}`}
       />
-      <details className="ts-stat-details">
-        <summary>Voir les chiffres</summary>
+      <details className="mx-3.5 mt-2 mb-3">
+        <summary className="w-fit cursor-pointer text-xs font-bold text-accent">
+          Voir les chiffres
+        </summary>
         <StatNumbers
           column={column}
           rows={rows}
@@ -354,6 +378,6 @@ export function StatCard({
           halves={halves}
         />
       </details>
-    </section>
+    </Card>
   );
 }

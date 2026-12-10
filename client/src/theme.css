@@ -23,6 +23,9 @@
   --app-nav-ink: #e2f0e9;
   --app-nav-active: #7ed7b5;
   --app-icon-filter: none;
+  /* Séries des graphiques du pointage (validées daltonisme). */
+  --ts-series-morning: #1e8f72;
+  --ts-series-afternoon: #eb6834;
   color-scheme: light;
 }
 
@@ -47,6 +50,8 @@ html.dark-theme {
   --app-warning: #e0b06a;
   --app-nav-bg: #0d1a17;
   --app-icon-filter: invert(1);
+  --ts-series-morning: #2fa784;
+  --ts-series-afternoon: #d95926;
   color-scheme: dark;
 }
 
