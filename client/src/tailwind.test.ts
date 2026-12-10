@@ -18,9 +18,10 @@ const TAILWIND_CSS = join(SRC, "tailwind.css");
 /**
  * Pages et composants encore sur l'ancien CSS : ils utilisent className mais
  * ne sont pas (encore) listés en @source. À retirer de cette liste dès qu'une
- * page est migrée (@source ajouté, .css supprimé).
+ * page est migrée (@source ajouté, .css supprimé). Vide depuis la migration de
+ * la page Champs : toutes les pages sont sur Tailwind.
  */
-const ANCIEN_CSS = ["pages/FieldsPage.tsx"];
+const ANCIEN_CSS: string[] = [];
 
 /** Chemin relatif à src/, avec des « / » (ex. « pages/PhytoPage.tsx »). */
 function relatif(chemin: string): string {
