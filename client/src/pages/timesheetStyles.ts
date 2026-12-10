@@ -21,6 +21,11 @@ export const tableWrap = "overflow-x-auto";
 export const table = "w-full border-collapse text-[13px] le-640:block";
 export const thead = "le-640:hidden";
 export const tbody = "le-640:block";
+/**
+ * Pied en bloc lui aussi sur mobile : sinon il reste une boîte de tableau et
+ * sa ligne flex ne prend pas toute la largeur (« Total56:15 » collés).
+ */
+export const tfoot = "le-640:block";
 
 export const th =
   "px-2 py-1.5 text-[10px] font-extrabold tracking-[0.12em] whitespace-nowrap text-accent uppercase";

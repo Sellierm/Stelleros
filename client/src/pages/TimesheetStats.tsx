@@ -300,7 +300,7 @@ function StatNumbers({
             ))}
         </tbody>
         {rows.length > 1 && (
-          <tfoot>
+          <tfoot className={ui.tfoot}>
             <tr
               className={cn(
                 ui.footRow,

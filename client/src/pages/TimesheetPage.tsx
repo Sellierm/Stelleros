@@ -859,7 +859,7 @@ export default function TimesheetPage() {
                       );
                     })}
                   </tbody>
-                  <tfoot>
+                  <tfoot className={ui.tfoot}>
                     <tr className={cn(ui.footRow, "le-640:justify-between")}>
                       <td className={ui.tfootTd} colSpan={7}>
                         Total
