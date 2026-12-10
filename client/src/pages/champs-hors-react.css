@@ -1,0 +1,80 @@
+/*
+ * Styles de la page Champs qui ne peuvent pas être des classes React :
+ * - contenu injecté par Google Maps et par utils/gpsInfoWindow.ts (infobulle
+ *   d'un engin, rendue en HTML brut) ;
+ * - classe posée par JavaScript sur <body> (.body-overflow-hidden) ;
+ * - #map, ici aussi pour la page GPS (qui n'a pas de CSS propre).
+ */
+
+.body-overflow-hidden {
+  overflow: hidden;
+}
+
+#map {
+  position: relative;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+#map::after {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  content: "";
+  background: linear-gradient(
+    90deg,
+    rgba(13, 50, 38, 0.1),
+    transparent 38%,
+    rgba(13, 50, 38, 0.08)
+  );
+}
+
+.tractor-info-window {
+  min-width: 200px;
+  padding: 5px;
+  color: #17312a;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.tractor-info-window strong {
+  color: #12614e;
+}
+
+html.dark-theme #map .gm-style .gm-style-iw-c {
+  background: #1b3029;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+html.dark-theme #map .gm-style .gm-style-iw-tc::after {
+  background: #1b3029;
+}
+
+html.dark-theme #map .gm-style .gm-style-iw-d {
+  color: #e2f0e9;
+  overflow: auto !important;
+}
+
+html.dark-theme #map .tractor-info-window {
+  color: #e2f0e9;
+}
+
+html.dark-theme #map .tractor-info-window strong {
+  color: #7ed7b5;
+}
+
+html.dark-theme #map .gm-style button[aria-label="Close"] {
+  opacity: 0.8;
+  filter: none !important;
+}
+
+@media (max-width: 700px) {
+  .body-overflow-hidden {
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+}

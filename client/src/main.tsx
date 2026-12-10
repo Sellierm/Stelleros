@@ -4,6 +4,7 @@ import App from "./App";
 import { loadEnvLabel } from "./lib/envLabel";
 import "./tailwind.css";
 import "./theme.css";
+import "./pages/champs-hors-react.css";
 import "./index.css";
 
 // Applique le thème avant le premier rendu (page de connexion comprise, qui
