@@ -1,5 +1,6 @@
 /*
  * Tailwind CSS v4, en cohabitation avec l'ancien CSS des pages.
+ * Conventions et migration d'une page : client/STYLES.md.
  *
  * - Pas de preflight (la remise à zéro globale de Tailwind) : elle casserait
  *   les pages pas encore migrées. Les composants posent eux-mêmes ce dont ils
