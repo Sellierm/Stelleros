@@ -265,6 +265,8 @@ export default function ForecastPage() {
     null,
   );
   const [selectedDay, setSelectedDay] = useState<DailyForecast | null>(null);
+  // Incrémenté à chaque bascule clair / sombre : les graphiques reprennent les couleurs de la charte.
+  const [themeVersion, setThemeVersion] = useState(0);
   const chartInstances = useRef<{ line?: ChartHandle; scale?: ChartHandle }>(
     {},
   );
@@ -279,6 +281,16 @@ export default function ForecastPage() {
         setLoading(false);
       })
       .catch(() => setLoading(false));
+  }, []);
+
+  // Bascule clair / sombre (classe `dark-theme` sur <html>) : on recolore les graphiques.
+  useEffect(() => {
+    const observer = new MutationObserver(() => setThemeVersion((n) => n + 1));
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+    return () => observer.disconnect();
   }, []);
 
   // Build charts once data arrives
@@ -385,7 +397,7 @@ export default function ForecastPage() {
         },
       });
     });
-  }, [forecastData, loading]);
+  }, [forecastData, loading, themeVersion]);
 
   // Cleanup on unmount
   useEffect(() => {
