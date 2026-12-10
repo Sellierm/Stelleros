@@ -23,6 +23,7 @@ import { Card } from "../components/ui/Card";
 import { cn } from "../components/ui/cn";
 import { Kicker } from "../components/ui/Kicker";
 import { Page } from "../components/ui/Page";
+import { categoryKey } from "../utils/phyto";
 
 type ModalState =
   | { kind: "add-product" }
@@ -142,11 +143,14 @@ function normalizeSearch(value: string | null) {
     .toLowerCase();
 }
 
-function categoryClass(category: string | null) {
-  const key = String(category || "autre")
-    .toLowerCase()
-    .replaceAll(" ", "-");
-  return cn(badge, BADGE_COLORS[key]);
+// Catégorie inconnue de BADGE_COLORS : couleur neutre (et non aucune couleur).
+// hasOwn évite de lire les propriétés héritées d'un objet (« constructor »…).
+function categoryClass(category: string | null | undefined) {
+  const key = categoryKey(category) ?? "";
+  return cn(
+    badge,
+    Object.hasOwn(BADGE_COLORS, key) ? BADGE_COLORS[key] : neutralBadge,
+  );
 }
 
 function hasProduct(
@@ -898,11 +902,13 @@ export default function PhytoPage() {
                       <div className={cardTop}>
                         <div>
                           <div className={cardTitle}>{product.name}</div>
-                          <div className={metaRow}>
-                            <span className={categoryClass(product.category)}>
-                              {product.category}
-                            </span>
-                          </div>
+                          {categoryKey(product.category) && (
+                            <div className={metaRow}>
+                              <span className={categoryClass(product.category)}>
+                                {product.category}
+                              </span>
+                            </div>
+                          )}
                         </div>
                         <div
                           className={cardActions}
