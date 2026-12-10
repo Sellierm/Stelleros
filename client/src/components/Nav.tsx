@@ -78,7 +78,7 @@ export default function Nav() {
       "block rounded-full px-3.5 py-2 text-[13px] font-bold whitespace-nowrap no-underline transition-[color,background-color] duration-160",
       "le-700:rounded-[10px] le-700:py-2.5 le-700:text-sm",
       isActive
-        ? "bg-nav-active text-[#0f241e]"
+        ? "bg-nav-active text-nav"
         : "text-nav-ink/72 hover:bg-nav-ink/8 hover:text-nav-ink",
     );
 
@@ -87,7 +87,7 @@ export default function Nav() {
 
   return (
     <header className="relative z-10 m-0 box-border flex min-h-14 items-center justify-between gap-4 bg-nav px-[clamp(14px,2vw,28px)] py-2 shadow-[0_8px_24px_rgba(13,34,28,0.18)] le-700:gap-2">
-      <h1 className="m-0 flex min-w-[120px] flex-[0_0_auto] cursor-default items-center gap-2.5 text-base font-bold tracking-[-0.01em] text-nav-ink before:size-2 before:rounded-full before:bg-nav-active before:shadow-[0_0_0_4px_rgba(126,215,181,0.16)] le-700:min-w-0 le-700:text-sm">
+      <h1 className="m-0 flex min-w-[120px] flex-[0_0_auto] cursor-default items-center gap-2.5 text-base font-bold tracking-[-0.01em] text-nav-ink before:size-2 before:rounded-full before:bg-nav-active before:shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-nav-active)_16%,transparent)] le-700:min-w-0 le-700:text-sm">
         {currentName}
       </h1>
       <nav
