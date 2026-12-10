@@ -23,6 +23,7 @@
 @source "./pages/GpsPage.tsx";
 @source "./pages/LoginPage.tsx";
 @source "./pages/PhytoPage.tsx";
+@source "./pages/FieldsPage.tsx";
 @source "./pages/TimesheetPage.tsx";
 @source "./pages/TimesheetStats.tsx";
 @source "./pages/timesheetStyles.ts";
