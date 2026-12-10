@@ -38,13 +38,13 @@ function sansCommentaires(css: string): string {
 
 /** Lignes « @source "…"; » de tailwind.css, avec leur chemin résolu. */
 function lireSources(css: string) {
-  return [...sansCommentaires(css).matchAll(/^\s*@source\s+"([^"]+)"\s*;/gm)].map(
-    (m) => {
-      const brut = m[1];
-      const absolu = resolve(SRC, brut);
-      return { brut, absolu, rel: relatif(absolu), existe: existsSync(absolu) };
-    },
-  );
+  return [
+    ...sansCommentaires(css).matchAll(/^\s*@source\s+"([^"]+)"\s*;/gm),
+  ].map((m) => {
+    const brut = m[1];
+    const absolu = resolve(SRC, brut);
+    return { brut, absolu, rel: relatif(absolu), existe: existsSync(absolu) };
+  });
 }
 
 /** Tous les .ts/.tsx de src/ (hors tests), chemins absolus. */
@@ -52,13 +52,17 @@ function fichiersSource(dossier: string = SRC): string[] {
   return readdirSync(dossier, { withFileTypes: true }).flatMap((entree) => {
     const chemin = join(dossier, entree.name);
     if (entree.isDirectory()) return fichiersSource(chemin);
-    const estSource = /\.tsx?$/.test(entree.name) && !/\.test\.tsx?$/.test(entree.name);
+    const estSource =
+      /\.tsx?$/.test(entree.name) && !/\.test\.tsx?$/.test(entree.name);
     return estSource ? [chemin] : [];
   });
 }
 
 /** Vrai si le fichier (rel) est listé par un @source, directement ou via un dossier parent. */
-function estCouvert(rel: string, sources: ReturnType<typeof lireSources>): boolean {
+function estCouvert(
+  rel: string,
+  sources: ReturnType<typeof lireSources>,
+): boolean {
   return sources.some((s) => rel === s.rel || rel.startsWith(`${s.rel}/`));
 }
 
@@ -101,7 +105,9 @@ describe("configuration Tailwind (src/tailwind.css)", () => {
   it("un fichier de ANCIEN_CSS n'est couvert par aucun @source et existe", () => {
     const problemes = ANCIEN_CSS.flatMap((rel) => {
       if (!existsSync(join(SRC, rel))) {
-        return [`${rel} est dans ANCIEN_CSS mais le fichier n'existe pas. Retire-le de ANCIEN_CSS dans src/tailwind.test.ts.`];
+        return [
+          `${rel} est dans ANCIEN_CSS mais le fichier n'existe pas. Retire-le de ANCIEN_CSS dans src/tailwind.test.ts.`,
+        ];
       }
       if (estCouvert(rel, sources)) {
         return [
@@ -119,7 +125,9 @@ describe("configuration Tailwind (src/tailwind.css)", () => {
       .filter((f) => estCouvert(relatif(f), sources))
       .flatMap((f) => {
         const imports = [
-          ...readFileSync(f, "utf8").matchAll(/import\s+(?:[^'";]*?\s+from\s+)?["']([^"']+\.css)["']/g),
+          ...readFileSync(f, "utf8").matchAll(
+            /import\s+(?:[^'";]*?\s+from\s+)?["']([^"']+\.css)["']/g,
+          ),
         ].map((m) => m[1]);
         return imports.map(
           (css) =>
@@ -132,10 +140,13 @@ describe("configuration Tailwind (src/tailwind.css)", () => {
   });
 
   it("les @custom-variant le-N sont déclarés par ordre strictement décroissant", () => {
-    const seuils = [...sansCommentaires(css).matchAll(/@custom-variant\s+le-(\d+)\s*\(/g)].map(
-      (m) => Number(m[1]),
-    );
-    expect(seuils.length, "aucune variante le-N trouvée dans src/tailwind.css").toBeGreaterThan(0);
+    const seuils = [
+      ...sansCommentaires(css).matchAll(/@custom-variant\s+le-(\d+)\s*\(/g),
+    ].map((m) => Number(m[1]));
+    expect(
+      seuils.length,
+      "aucune variante le-N trouvée dans src/tailwind.css",
+    ).toBeGreaterThan(0);
     const problemes: string[] = [];
     for (let i = 1; i < seuils.length; i++) {
       if (seuils[i] >= seuils[i - 1]) {
