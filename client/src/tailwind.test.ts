@@ -20,11 +20,7 @@ const TAILWIND_CSS = join(SRC, "tailwind.css");
  * ne sont pas (encore) listés en @source. À retirer de cette liste dès qu'une
  * page est migrée (@source ajouté, .css supprimé).
  */
-const ANCIEN_CSS = [
-  "pages/FieldsPage.tsx",
-  "pages/TimesheetPage.tsx",
-  "pages/TimesheetStats.tsx",
-];
+const ANCIEN_CSS = ["pages/FieldsPage.tsx"];
 
 /** Chemin relatif à src/, avec des « / » (ex. « pages/PhytoPage.tsx »). */
 function relatif(chemin: string): string {

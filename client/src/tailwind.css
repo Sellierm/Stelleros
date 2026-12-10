@@ -23,6 +23,9 @@
 @source "./pages/GpsPage.tsx";
 @source "./pages/LoginPage.tsx";
 @source "./pages/PhytoPage.tsx";
+@source "./pages/TimesheetPage.tsx";
+@source "./pages/TimesheetStats.tsx";
+@source "./pages/timesheetStyles.ts";
 
 /* Le thème sombre reste piloté par la classe html.dark-theme (cf. main.tsx). */
 @custom-variant dark (&:where(.dark-theme, .dark-theme *));
