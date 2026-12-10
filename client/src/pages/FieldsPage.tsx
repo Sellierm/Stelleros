@@ -45,9 +45,9 @@ const YEARS = [2022, 2023, 2024, 2025, 2026, 2027];
 // champs-hors-react.css.
 
 const PAGE =
-  "box-border flex h-screen min-h-0 flex-col overflow-x-hidden text-ink [background:radial-gradient(circle_at_12%_20%,rgba(182,231,193,0.32),transparent_30%),#edf4ef] dark:[background:#13231f]";
+  "box-border flex h-screen min-h-0 flex-col overflow-x-hidden text-ink bg-app-page";
 const MAP_CAP =
-  "relative isolate min-h-0 flex-[1_1_auto] overflow-hidden bg-[#edf4ef] dark:bg-[#13231f] le-700:flex-[0_0_auto] le-700:overflow-visible";
+  "relative isolate min-h-0 flex-[1_1_auto] overflow-hidden bg-page le-700:flex-[0_0_auto] le-700:overflow-visible";
 const LAYOUT_BASE =
   "relative box-border grid h-full gap-0 p-0 transition-[grid-template-columns_280ms_ease] le-700:flex le-700:h-auto le-700:flex-col le-700:gap-3 le-700:p-3";
 const layoutClass = (visible: boolean) =>
@@ -63,18 +63,18 @@ const MAP_COLUMN =
 // Panneaux latéraux : base commune, puis état visible ou masqué (le mobile
 // suit le même principe ; un même utilitaire n'est jamais posé deux fois).
 const PANEL_BASE =
-  "relative z-2 box-border h-full max-h-none self-stretch border-0 border-solid bg-[rgba(255,255,255,0.88)] p-3.5 backdrop-blur-[18px] transition-[opacity_220ms_ease,translate_280ms_ease] dark:bg-[rgba(21,39,34,0.88)] dark:border-[rgba(196,235,218,0.16)] le-700:transition-[opacity_220ms_ease,translate_280ms_ease,height_280ms_ease,margin_280ms_ease] ";
+  "relative z-2 box-border h-full max-h-none self-stretch border-0 border-solid bg-panel p-3.5 backdrop-blur-[18px] transition-[opacity_220ms_ease,translate_280ms_ease] le-700:transition-[opacity_220ms_ease,translate_280ms_ease,height_280ms_ease,margin_280ms_ease] ";
 const PANEL_MOBILE_VISIBLE =
-  "le-700:h-auto le-700:w-[calc(100%_-_24px)] le-700:m-3 le-700:rounded-[22px] le-700:border le-700:border-solid le-700:border-[rgba(255,255,255,0.72)] le-700:dark:border-[rgba(196,235,218,0.16)]";
+  "le-700:h-auto le-700:w-[calc(100%_-_24px)] le-700:m-3 le-700:rounded-[22px] le-700:border le-700:border-solid le-700:border-panel-border";
 const PANEL_MOBILE_HIDDEN =
   "le-700:h-0 le-700:w-0 le-700:min-h-0 le-700:m-0 le-700:p-0 le-700:border-0 le-700:translate-x-0 le-700:-translate-y-3";
 const LEGEND_PANEL = cn(
   PANEL_BASE,
-  "border-r border-[rgba(255,255,255,0.72)] le-700:order-2 le-700:grid le-700:grid-cols-[repeat(2,minmax(0,1fr))] le-700:gap-0.5 le-420:grid-cols-1",
+  "border-r border-panel-border le-700:order-2 le-700:grid le-700:grid-cols-[repeat(2,minmax(0,1fr))] le-700:gap-0.5 le-420:grid-cols-1",
 );
 const INFO_PANEL = cn(
   PANEL_BASE,
-  "flex flex-col border-l border-[rgba(255,255,255,0.72)] [scrollbar-width:thin] le-700:order-3 le-700:grid le-700:grid-cols-[repeat(2,minmax(0,1fr))] le-700:gap-3 le-420:block",
+  "flex flex-col border-l border-panel-border [scrollbar-width:thin] le-700:order-3 le-700:grid le-700:grid-cols-[repeat(2,minmax(0,1fr))] le-700:gap-3 le-420:block",
 );
 const legendPanelClass = (visible: boolean) =>
   cn(
@@ -99,16 +99,16 @@ const H2_LEGEND = cn(
 );
 const H2_INFO = cn(
   H2_BASE,
-  "mb-2.5 after:content-['·'] after:text-[18px] after:font-normal after:tracking-normal after:text-[#1e8f72]",
+  "mb-2.5 after:content-['·'] after:text-[18px] after:font-normal after:tracking-normal after:text-accent",
 );
 
 // Chaque bloc de la colonne d'info (direct enfant de #infoPanel).
 const INFO_BLOCK =
-  "mb-[18px] border-0 border-b border-solid border-[rgba(23,49,42,0.1)] pb-3.5 last:mb-0 last:border-b-0 last:pb-0 dark:border-[rgba(196,235,218,0.12)] le-700:m-0 le-700:pb-3 le-700:last:pb-0 le-420:mb-3.5 le-420:last:mb-0";
+  "mb-[18px] border-0 border-b border-solid border-line pb-3.5 last:mb-0 last:border-b-0 last:pb-0 le-700:m-0 le-700:pb-3 le-700:last:pb-0 le-420:mb-3.5 le-420:last:mb-0";
 
 const LEGEND_LIN =
-  "my-0.5 flex min-h-[31px] cursor-pointer items-center gap-2.5 rounded-[10px] px-2 py-1 transition-[background_160ms_ease,translate_160ms_ease,opacity_160ms_ease] hover:translate-x-[3px] hover:bg-[rgba(30,143,114,0.1)] le-700:m-0";
-const LEGEND_LIN_SELECTED = "translate-x-[3px] bg-[rgba(30,143,114,0.1)]";
+  "my-0.5 flex min-h-[31px] cursor-pointer items-center gap-2.5 rounded-[10px] px-2 py-1 transition-[background_160ms_ease,translate_160ms_ease,opacity_160ms_ease] hover:translate-x-[3px] hover:bg-accent/10 le-700:m-0";
+const LEGEND_LIN_SELECTED = "translate-x-[3px] bg-accent/10";
 const LEGEND_P = "m-0 p-0 text-[12px] font-semibold text-ink";
 const PDT_INFO =
   "m-0 -mt-[2%] p-0 text-[10px] font-semibold italic text-muted";
@@ -116,12 +116,12 @@ const SWATCH =
   "box-border flex-[0_0_13px] size-[13px] rounded-full border-2 border-solid border-[rgba(255,255,255,0.85)] shadow-[0_0_0_1px_rgba(23,49,42,0.15)] dark:shadow-[0_0_0_1px_rgba(0,0,0,0.4)]";
 
 const TOGGLE =
-  "absolute top-3.5 left-1/2 le-700:top-3 z-3 -translate-x-1/2 cursor-pointer rounded-b-[10px] border border-solid border-[rgba(255,255,255,0.72)] bg-[rgba(255,255,255,0.9)] px-3.5 py-[9px] font-[inherit] text-[11px] font-bold text-ink shadow-[0_12px_30px_rgba(22,56,45,0.14)] hover:bg-[#1e8f72] hover:text-white focus-visible:bg-[#1e8f72] focus-visible:text-white dark:border-[rgba(196,235,218,0.22)] dark:bg-[#1f3a32] dark:text-[#e2f0e9] dark:shadow-[0_12px_30px_rgba(0,0,0,0.32)] dark:hover:bg-[#12614e] dark:focus-visible:bg-[#12614e] dark:hover:text-white dark:focus-visible:text-white";
+  "absolute top-3.5 left-1/2 le-700:top-3 z-3 -translate-x-1/2 cursor-pointer rounded-b-[10px] border border-solid border-panel-border bg-panel-solid px-3.5 py-[9px] font-[inherit] text-[11px] font-bold text-ink shadow-panel-soft hover:bg-accent hover:text-white focus-visible:bg-accent focus-visible:text-white";
 
 const FILTERS =
-  "absolute bottom-3.5 left-1/2 z-3 box-border flex w-[min(360px,calc(100%_-_24px))] min-w-[240px] -translate-x-1/2 gap-2 rounded-[14px] border border-solid border-[rgba(255,255,255,0.72)] bg-[rgba(255,255,255,0.78)] p-1.5 shadow-[0_12px_30px_rgba(22,56,45,0.14)] dark:border-[rgba(196,235,218,0.16)] dark:bg-[rgba(21,39,34,0.78)] dark:shadow-[0_12px_30px_rgba(0,0,0,0.32)] le-900:w-[min(310px,calc(100%_-_28px))] le-900:min-w-0 le-700:bottom-3 le-700:w-[calc(100%_-_32px)] le-700:p-[5px]";
+  "absolute bottom-3.5 left-1/2 z-3 box-border flex w-[min(360px,calc(100%_-_24px))] min-w-[240px] -translate-x-1/2 gap-2 rounded-[14px] border border-solid border-panel-border bg-panel-soft p-1.5 shadow-panel-soft le-900:w-[min(310px,calc(100%_-_28px))] le-900:min-w-0 le-700:bottom-3 le-700:w-[calc(100%_-_32px)] le-700:p-[5px]";
 const FILTER_SELECT =
-  "min-w-0 flex-1 cursor-pointer rounded-[12px] border border-solid border-[rgba(255,255,255,0.72)] bg-[rgba(255,255,255,0.9)] py-[11px] pr-8 pl-[13px] font-[inherit] text-[12px] font-bold text-ink shadow-[0_12px_30px_rgba(22,56,45,0.14)] focus:border-[#1e8f72] focus:outline-3 focus:outline-solid focus:outline-[rgba(30,143,114,0.16)] dark:border-[rgba(196,235,218,0.16)] dark:bg-[rgba(15,29,25,0.88)] le-700:py-2.5";
+  "min-w-0 flex-1 cursor-pointer rounded-[12px] border border-solid border-panel-border bg-input py-[11px] pr-8 pl-[13px] font-[inherit] text-[12px] font-bold text-ink shadow-panel-soft focus:border-accent focus:outline-3 focus:outline-solid focus:outline-accent/16 le-700:py-2.5";
 
 const INFO_LIN =
   "my-1 flex min-h-[28px] w-full items-center justify-between gap-3";
@@ -130,31 +130,31 @@ const INFO_P = cn(P_BASE, "font-semibold text-ink");
 const LABEL = cn(P_BASE, "font-normal text-muted");
 const MUTED_P = cn(P_BASE, "font-medium text-muted!");
 const ERROR_P = cn(
-  "m-0 text-[11px] leading-[1.45] font-semibold text-[#b5443a]! [overflow-wrap:anywhere]",
+  "m-0 text-[11px] leading-[1.45] font-semibold text-danger! [overflow-wrap:anywhere]",
 );
 const WARNING_P = cn(
-  "m-0 text-[11px] leading-[1.45] font-semibold text-[#a66b20]! [overflow-wrap:anywhere]",
+  "m-0 text-[11px] leading-[1.45] font-semibold text-warning! [overflow-wrap:anywhere]",
 );
 const INPUT =
-  "box-border w-[72px] rounded-[9px] border border-solid border-[rgba(30,143,114,0.24)] bg-[rgba(255,255,255,0.7)] px-2 py-[7px] font-[inherit] text-right text-[16px] font-normal text-ink focus:border-[#1e8f72] focus:outline-3 focus:outline-solid focus:outline-[rgba(30,143,114,0.16)] dark:bg-[rgba(15,29,25,0.88)]";
+  "box-border w-[72px] rounded-[9px] border border-solid border-input-border bg-input px-2 py-[7px] font-[inherit] text-right text-[16px] font-normal text-ink focus:border-accent focus:outline-3 focus:outline-solid focus:outline-accent/16";
 
 const BTN_PRIMARY =
-  "box-border w-full cursor-pointer rounded-[11px] border-0 bg-[#1e8f72] px-3.5 py-2.5 font-[inherit] text-[12px] font-bold text-white shadow-[0_8px_16px_rgba(30,143,114,0.22)] transition-[transform_160ms_ease,box-shadow_160ms_ease,background_160ms_ease] enabled:hover:-translate-y-px enabled:hover:bg-[#12614e] disabled:cursor-not-allowed disabled:opacity-[0.48]";
+  "box-border w-full cursor-pointer rounded-[11px] border-0 bg-accent px-3.5 py-2.5 font-[inherit] text-[12px] font-bold text-white shadow-accent transition-[transform_160ms_ease,box-shadow_160ms_ease,background_160ms_ease] enabled:hover:-translate-y-px enabled:hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-[0.48]";
 
 const TABLE =
   "mt-1.5 mb-0.5 w-full border-collapse text-[12px] text-ink [font-variant-numeric:tabular-nums]";
 const TH =
   "p-0 pb-1 text-right font-semibold text-muted first:pr-2 first:text-left first:[overflow-wrap:anywhere]";
 const TD =
-  "border-0 border-t border-solid border-[rgba(30,143,114,0.14)] p-0 py-1 text-right first:pr-2 first:text-left first:[overflow-wrap:anywhere]";
+  "border-0 border-t border-solid border-accent/14 p-0 py-1 text-right first:pr-2 first:text-left first:[overflow-wrap:anywhere]";
 const ROW_CLICKABLE =
-  "cursor-pointer transition-[background_160ms_ease] hover:bg-[rgba(30,143,114,0.1)] focus-visible:bg-[rgba(30,143,114,0.1)] focus-visible:outline-none";
+  "cursor-pointer transition-[background_160ms_ease] hover:bg-accent/10 focus-visible:bg-accent/10 focus-visible:outline-none";
 const ROW_SELECTED =
-  "bg-[rgba(30,143,114,0.18)] font-semibold [&>td:first-child]:pl-1.5 [&>td:first-child]:shadow-[inset_3px_0_0_#1e8f72]";
+  "bg-accent/18 font-semibold [&>td:first-child]:pl-1.5 [&>td:first-child]:shadow-[inset_3px_0_0_var(--app-accent)]";
 
 const DEVICE_GRID = "grid grid-cols-[repeat(2,minmax(0,1fr))] gap-2";
 const DEVICE_BTN =
-  "box-border min-w-0 cursor-pointer rounded-[11px] border-0 bg-[#215f52] px-2 py-2.5 font-[inherit] text-[11px] font-bold text-white shadow-[0_7px_14px_rgba(33,95,82,0.18)] transition-[transform_160ms_ease,box-shadow_160ms_ease,background_160ms_ease] hover:-translate-y-px hover:bg-[#12614e]";
+  "box-border min-w-0 cursor-pointer rounded-[11px] border-0 bg-accent px-2 py-2.5 font-[inherit] text-[11px] font-bold text-white shadow-accent transition-[transform_160ms_ease,box-shadow_160ms_ease,background_160ms_ease] hover:-translate-y-px hover:bg-accent-dark";
 const DEVICE_SPAN = "block overflow-hidden text-ellipsis whitespace-nowrap";
 const DEVICE_SPEED = cn(DEVICE_SPAN, "text-[0.75em] opacity-80");
 const DEVICE_SOURCE = cn(DEVICE_SPAN, "text-[0.7em] opacity-[0.65]");
