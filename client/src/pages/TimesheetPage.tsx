@@ -7,6 +7,12 @@ import {
   type FormEvent,
 } from "react";
 import Nav from "../components/Nav";
+import { Button } from "../components/ui/Button";
+import { Card } from "../components/ui/Card";
+import { cn } from "../components/ui/cn";
+import { Input, inputClass } from "../components/ui/Input";
+import { Kicker } from "../components/ui/Kicker";
+import { Page } from "../components/ui/Page";
 import { useApiFetch } from "../hooks/useApiFetch";
 import usePageMeta from "../hooks/usePageMeta";
 import type {
@@ -43,7 +49,7 @@ import {
   type Period,
 } from "../utils/timesheet";
 import { StatCard } from "./TimesheetStats";
-import "./TimesheetPage.css";
+import * as ui from "./timesheetStyles";
 
 type PresetKey =
   "month" | "last-month" | "year" | "last-year" | "all" | "custom";
@@ -80,6 +86,27 @@ function periodQuery(userId: string, period: Period) {
   const query = params.toString();
   return query ? `?${query}` : "";
 }
+
+// ── Styles propres à la page ─────────────────────────────────────────────────
+
+const summaryCard =
+  "flex flex-col gap-1 rounded-2xl border border-solid border-panel-border bg-panel px-4 py-3 shadow-panel-soft le-640:px-3 le-640:py-2.5";
+const summaryValue =
+  "text-2xl tracking-[-0.02em] text-ink tabular-nums le-640:text-[19px]";
+
+/** Champ avec son intitulé au-dessus. */
+const field = "flex min-w-0 flex-col gap-1.5";
+const fieldLabel =
+  "text-[10px] font-extrabold tracking-[0.14em] text-accent uppercase";
+const select = cn(
+  inputClass,
+  "w-auto! min-w-[140px] flex-[0_1_200px] cursor-pointer",
+);
+/** Petit bouton texte des lignes du tableau (sans couleur ni survol). */
+const iconBtn =
+  "cursor-pointer rounded-lg border-0 bg-transparent px-1.5 py-1 font-[inherit] text-[13px] font-bold";
+const iconBtnDefault = cn(iconBtn, "text-ink hover:bg-accent-soft");
+const iconBtnDanger = cn(iconBtn, "text-danger hover:bg-danger/14");
 
 function errorMessage(error: unknown, fallback: string) {
   return (error instanceof Error && error.message) || fallback;
@@ -121,51 +148,48 @@ function HalfDayFields({
   const nextDay = prefix === "afternoon" && endsNextDay(form[start], form[end]);
 
   return (
-    <fieldset className="ts-half">
-      <legend>
+    <fieldset className="m-0 flex flex-col gap-2.5 rounded-[14px] border border-solid border-line bg-panel-soft p-3">
+      <legend className="flex items-baseline gap-2.5 px-1.5 py-0 text-[13px] font-bold text-ink">
         <span>{label}</span>
-        <span className="ts-half-total">
+        <span className="text-xs text-muted tabular-nums">
           {formatDuration(minutes)}
           {form[double] && " (x2)"}
           {nextDay && " · fin le lendemain"}
         </span>
       </legend>
-      <div className="ts-times">
-        <label>
-          <span>Début</span>
-          <input
-            className="app-input"
+      <div className="flex items-end gap-2.5">
+        <label className={cn(field, "flex-1")}>
+          <span className={fieldLabel}>Début</span>
+          <Input
             type="time"
             step={300}
             value={form[start]}
             onChange={set(start)}
           />
         </label>
-        <label>
-          <span>Fin</span>
-          <input
-            className="app-input"
-            type="time"
-            step={300}
-            value={form[end]}
-            onChange={set(end)}
-          />
+        <label className={cn(field, "flex-1")}>
+          <span className={fieldLabel}>Fin</span>
+          <Input type="time" step={300} value={form[end]} onChange={set(end)} />
         </label>
         <label
-          className="ts-double"
+          className={cn(
+            field,
+            "h-[38px] flex-[0_0_auto] cursor-pointer items-center text-[13px] font-bold text-ink",
+          )}
           title="Les heures de la demi-journée comptent double"
         >
           <input
+            className="m-0 size-[18px] cursor-pointer accent-accent"
             type="checkbox"
             checked={form[double]}
             onChange={(e) => onChange(double, e.target.checked)}
           />
-          <span>x2</span>
+          <span className={fieldLabel}>x2</span>
         </label>
         {hasValue && (
           <button
             type="button"
-            className="ts-clear"
+            className="h-[38px] shrink-0 cursor-pointer rounded-[10px] border-0 bg-accent-soft px-2.5 py-0 text-muted hover:bg-danger/12 hover:text-danger"
             title={`Vider ${label.toLowerCase()}`}
             onClick={() => {
               onChange(start, "");
@@ -178,10 +202,10 @@ function HalfDayFields({
           </button>
         )}
       </div>
-      <label>
-        <span>Travaux effectués</span>
+      <label className={field}>
+        <span className={fieldLabel}>Travaux effectués</span>
         <textarea
-          className="app-input"
+          className={cn(inputClass, "resize-y font-medium!")}
           rows={2}
           maxLength={1000}
           value={form[tasks]}
@@ -231,11 +255,13 @@ function EntryForm({
   const shownError = localError || error;
 
   return (
-    <form className="ts-form" onSubmit={submit}>
-      <label className="ts-date">
-        <span>Date</span>
-        <input
-          className="app-input"
+    <form
+      className="flex flex-col gap-3.5 px-[18px] pt-4 pb-[18px]"
+      onSubmit={submit}
+    >
+      <label className={field}>
+        <span className={fieldLabel}>Date</span>
+        <Input
           type="date"
           required
           value={form.date}
@@ -256,36 +282,30 @@ function EntryForm({
         minutes={afternoonMinutes(form)}
         onChange={onChange}
       />
-      <div className="ts-form-total">
+      <div className="flex items-baseline justify-between rounded-xl bg-accent-soft px-3 py-2.5 text-[13px]">
         <span>Total de la journée</span>
-        <strong>{formatDuration(dayMinutes(form))}</strong>
+        <strong className="text-xl tabular-nums">
+          {formatDuration(dayMinutes(form))}
+        </strong>
       </div>
       {shownError && (
-        <div className="ts-error" role="alert">
+        <div className={ui.error} role="alert">
           {shownError}
         </div>
       )}
-      <div className="ts-form-actions">
+      <div className="flex justify-end gap-2.5">
         {editing && (
-          <button
-            type="button"
-            className="app-btn app-btn-ghost"
-            onClick={onCancel}
-          >
+          <Button variant="ghost" onClick={onCancel}>
             Annuler
-          </button>
+          </Button>
         )}
-        <button
-          type="submit"
-          className="app-btn app-btn-primary"
-          disabled={saving}
-        >
+        <Button type="submit" disabled={saving}>
           {saving
             ? "Enregistrement…"
             : editing
               ? "Mettre à jour"
               : "Enregistrer"}
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -536,35 +556,49 @@ export default function TimesheetPage() {
   };
 
   return (
-    <div className="timesheet-page app-page">
+    <Page>
       <Nav />
-      <div className="ts-page">
-        <div className="ts-summary-grid">
-          <div className="ts-summary-card">
-            <span className="app-kicker">Heures sur la période</span>
-            <strong>{formatDuration(stats.total)}</strong>
+      <div className="mx-auto box-border flex w-[min(1480px,100%)] flex-col gap-3.5 px-[clamp(14px,3vw,40px)] pt-[18px] pb-6">
+        <div className="grid grid-cols-3 gap-3 le-640:gap-2">
+          <div className={summaryCard}>
+            <Kicker>Heures sur la période</Kicker>
+            <strong className={summaryValue}>
+              {formatDuration(stats.total)}
+            </strong>
           </div>
-          <div className="ts-summary-card">
-            <span className="app-kicker">Jours travaillés</span>
-            <strong>{stats.days}</strong>
+          <div className={summaryCard}>
+            <Kicker>Jours travaillés</Kicker>
+            <strong className={summaryValue}>{stats.days}</strong>
           </div>
-          <div className="ts-summary-card">
-            <span className="app-kicker">Moyenne par jour</span>
-            <strong>{formatDuration(stats.average)}</strong>
+          <div className={summaryCard}>
+            <Kicker>Moyenne par jour</Kicker>
+            <strong className={summaryValue}>
+              {formatDuration(stats.average)}
+            </strong>
           </div>
         </div>
 
-        <div className={canEdit ? "ts-layout" : "ts-layout ts-layout-single"}>
+        <div
+          className={cn(
+            "grid items-start gap-3.5",
+            canEdit
+              ? "grid-cols-[minmax(300px,380px)_minmax(0,1fr)] le-900:grid-cols-[minmax(0,1fr)]"
+              : "grid-cols-[minmax(0,1fr)]",
+          )}
+        >
           {canEdit && (
-            <section className="app-card ts-panel ts-panel-form">
-              <div className="ts-panel-header">
+            <Card
+              as="section"
+              className={cn(ui.panel, "sticky top-3.5 le-900:static")}
+            >
+              <div className={ui.panelHeader}>
                 <div>
-                  <h2>
+                  <h2 className={ui.panelTitle}>
                     {editing
                       ? `Modifier le ${formatDayLabel(editing.date)}`
                       : "Nouvelle journée"}
                   </h2>
-                  <span className="ts-subtitle">
+                  <span className={ui.subtitle}>
                     {viewedName
                       ? `Heures de ${viewedName}`
                       : "Horaires du matin et de l'après-midi"}
@@ -581,46 +615,44 @@ export default function TimesheetPage() {
                   onCancel={resetForm}
                 />
               ) : (
-                <div className="ts-empty">Aucun compte avec pointage.</div>
+                <div className={ui.empty}>Aucun compte avec pointage.</div>
               )}
-            </section>
+            </Card>
           )}
 
-          <section className="app-card ts-panel ts-panel-list">
-            <div className="ts-panel-header">
+          <Card as="section" className={ui.panel}>
+            <div className={ui.panelHeader}>
               <div>
-                <h2>Journées</h2>
-                <span className="ts-subtitle">
+                <h2 className={ui.panelTitle}>Journées</h2>
+                <span className={ui.subtitle}>
                   {viewedName ? `Heures de ${viewedName}` : "Historique"}
                 </span>
               </div>
-              <div className="ts-header-actions">
-                <button
-                  type="button"
-                  className="app-btn app-btn-ghost"
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                  variant="ghost"
                   onClick={() => setShowHistory((v) => !v)}
                   disabled={!viewedUser}
                   aria-expanded={showHistory}
                   title="Qui a saisi, modifié ou supprimé les journées de la période"
                 >
                   {showHistory ? "Masquer l'historique" : "Historique"}
-                </button>
-                <button
-                  type="button"
-                  className="app-btn app-btn-ghost"
+                </Button>
+                <Button
+                  variant="ghost"
                   onClick={exportExcel}
                   disabled={exporting || !viewedUser}
                   title="Exporter la période en Excel"
                 >
                   {exporting ? "Export…" : "⬇ Excel"}
-                </button>
+                </Button>
               </div>
             </div>
 
-            <div className="ts-toolbar">
+            <div className="flex flex-wrap gap-2.5 px-4 pt-3.5 pb-0.5">
               {(users.length > 1 || !canEdit) && (
                 <select
-                  className="app-input ts-select"
+                  className={select}
                   value={viewedUser}
                   onChange={(e) => {
                     setViewedUser(e.target.value);
@@ -638,7 +670,7 @@ export default function TimesheetPage() {
                 </select>
               )}
               <select
-                className="app-input ts-select"
+                className={select}
                 value={preset}
                 onChange={(e) => choosePreset(e.target.value as PresetKey)}
                 aria-label="Période"
@@ -650,9 +682,9 @@ export default function TimesheetPage() {
                 ))}
               </select>
               {preset === "custom" && (
-                <div className="ts-range">
-                  <input
-                    className="app-input"
+                <div className="flex flex-[1_1_300px] items-center gap-2 text-muted">
+                  <Input
+                    className="min-w-0 flex-1"
                     type="date"
                     value={period.from}
                     max={period.to || undefined}
@@ -662,8 +694,8 @@ export default function TimesheetPage() {
                     aria-label="Du"
                   />
                   <span>→</span>
-                  <input
-                    className="app-input"
+                  <Input
+                    className="min-w-0 flex-1"
                     type="date"
                     value={period.to}
                     min={period.from || undefined}
@@ -677,36 +709,50 @@ export default function TimesheetPage() {
             </div>
 
             {(loadError || exportError) && (
-              <div className="ts-error ts-error-panel" role="alert">
+              <div className={cn(ui.error, "mx-4 mt-3 mb-0")} role="alert">
                 {loadError || exportError}
               </div>
             )}
 
             {loading ? (
-              <div className="ts-empty">Chargement…</div>
+              <div className={ui.empty}>Chargement…</div>
             ) : sorted.length === 0 ? (
-              <div className="ts-empty">Aucune journée sur cette période.</div>
+              <div className={ui.empty}>Aucune journée sur cette période.</div>
             ) : (
-              <div className="ts-table-wrap">
-                <table className="ts-table">
-                  <thead>
+              <div className={cn(ui.tableWrap, "px-3.5 pt-3 pb-3.5")}>
+                <table className={ui.table}>
+                  <thead className={ui.thead}>
                     <tr>
-                      <th rowSpan={2}>Date</th>
-                      <th colSpan={3}>Matin</th>
-                      <th colSpan={3}>Après-midi</th>
-                      <th rowSpan={2}>Total</th>
-                      {editable && <th rowSpan={2} aria-label="Actions" />}
+                      <th className={ui.thLeft} rowSpan={2}>
+                        Date
+                      </th>
+                      <th className={ui.thGroup} colSpan={3}>
+                        Matin
+                      </th>
+                      <th className={ui.thGroup} colSpan={3}>
+                        Après-midi
+                      </th>
+                      <th className={ui.thLeft} rowSpan={2}>
+                        Total
+                      </th>
+                      {editable && (
+                        <th
+                          className={ui.thLeft}
+                          rowSpan={2}
+                          aria-label="Actions"
+                        />
+                      )}
                     </tr>
                     <tr>
-                      <th>Horaires</th>
-                      <th>Durée</th>
-                      <th>Travaux</th>
-                      <th>Horaires</th>
-                      <th>Durée</th>
-                      <th>Travaux</th>
+                      <th className={ui.thLeft}>Horaires</th>
+                      <th className={ui.thLeft}>Durée</th>
+                      <th className={ui.thLeft}>Travaux</th>
+                      <th className={ui.thLeft}>Horaires</th>
+                      <th className={ui.thLeft}>Durée</th>
+                      <th className={ui.thLeft}>Travaux</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className={ui.tbody}>
                     {sorted.map((entry) => {
                       const morning = morningMinutes(entry);
                       const afternoon = afternoonMinutes(entry);
@@ -714,31 +760,34 @@ export default function TimesheetPage() {
                       return (
                         <tr
                           key={entry.id}
-                          className={
+                          className={cn(
+                            ui.row,
                             editing?.id === entry.id
-                              ? "ts-row-active"
-                              : undefined
-                          }
+                              ? ui.rowActive
+                              : ui.rowIdle,
+                          )}
                         >
-                          <td className="ts-cell-date">
+                          <td className={ui.tdDate}>
                             {formatDayLabel(entry.date)}
                             {note && (
-                              <span className="ts-change-note">{note}</span>
+                              <span className="mt-0.5 block text-[11px] font-normal whitespace-normal text-muted">
+                                {note}
+                              </span>
                             )}
                           </td>
-                          <td data-label="Matin">
+                          <td data-label="Matin" className={ui.tdText}>
                             {morning
                               ? `${entry.morning_start} – ${entry.morning_end}`
                               : "—"}
                           </td>
-                          <td data-label="Durée" className="ts-num">
+                          <td data-label="Durée" className={ui.tdNum}>
                             {morning ? formatDuration(morning) : ""}
                             {morning && entry.morning_double ? " (x2)" : ""}
                           </td>
-                          <td data-label="Travaux" className="ts-tasks">
+                          <td data-label="Travaux" className={ui.tdTasks}>
                             {entry.morning_tasks}
                           </td>
-                          <td data-label="Après-midi">
+                          <td data-label="Après-midi" className={ui.tdText}>
                             {afternoon
                               ? `${entry.afternoon_start} – ${entry.afternoon_end}${
                                   endsNextDay(
@@ -750,33 +799,35 @@ export default function TimesheetPage() {
                                 }`
                               : "—"}
                           </td>
-                          <td data-label="Durée" className="ts-num">
+                          <td data-label="Durée" className={ui.tdNum}>
                             {afternoon ? formatDuration(afternoon) : ""}
                             {afternoon && entry.afternoon_double ? " (x2)" : ""}
                           </td>
-                          <td data-label="Travaux" className="ts-tasks">
+                          <td data-label="Travaux" className={ui.tdTasks}>
                             {entry.afternoon_tasks}
                           </td>
-                          <td
-                            data-label="Total"
-                            className="ts-num ts-day-total"
-                          >
+                          <td data-label="Total" className={ui.tdTotal}>
                             {formatDuration(morning + afternoon)}
                           </td>
                           {editable && (
-                            <td className="ts-actions">
+                            <td
+                              className={cn(
+                                ui.td,
+                                "flex justify-end gap-1 le-640:absolute le-640:top-1.5 le-640:right-1.5",
+                              )}
+                            >
                               {confirmDelete === entry.id ? (
                                 <>
                                   <button
                                     type="button"
-                                    className="ts-icon-btn ts-icon-btn-danger"
+                                    className={iconBtnDanger}
                                     onClick={() => remove(entry)}
                                   >
                                     Supprimer
                                   </button>
                                   <button
                                     type="button"
-                                    className="ts-icon-btn"
+                                    className={iconBtnDefault}
                                     onClick={() => setConfirmDelete(null)}
                                   >
                                     Non
@@ -786,7 +837,7 @@ export default function TimesheetPage() {
                                 <>
                                   <button
                                     type="button"
-                                    className="ts-icon-btn"
+                                    className={iconBtnDefault}
                                     title="Modifier"
                                     onClick={() => startEdit(entry)}
                                   >
@@ -794,7 +845,7 @@ export default function TimesheetPage() {
                                   </button>
                                   <button
                                     type="button"
-                                    className="ts-icon-btn ts-icon-btn-danger"
+                                    className={iconBtnDanger}
                                     title="Supprimer"
                                     onClick={() => setConfirmDelete(entry.id)}
                                   >
@@ -808,13 +859,15 @@ export default function TimesheetPage() {
                       );
                     })}
                   </tbody>
-                  <tfoot>
-                    <tr>
-                      <td colSpan={7}>Total</td>
-                      <td className="ts-num ts-day-total">
+                  <tfoot className={ui.tfoot}>
+                    <tr className={cn(ui.footRow, "le-640:justify-between")}>
+                      <td className={ui.tfootTd} colSpan={7}>
+                        Total
+                      </td>
+                      <td className={ui.tfootNum}>
                         {formatDuration(stats.total)}
                       </td>
-                      {editable && <td />}
+                      {editable && <td className={ui.tfootTd} />}
                     </tr>
                   </tfoot>
                 </table>
@@ -822,29 +875,42 @@ export default function TimesheetPage() {
             )}
 
             {showHistory && (
-              <div className="ts-history">
-                <h3>Historique des changements</h3>
+              <div className="border-0 border-t border-solid border-line px-[18px] pt-3.5 pb-[18px]">
+                <h3 className="mx-0 mt-0 mb-2.5 text-sm text-ink">
+                  Historique des changements
+                </h3>
                 {historyError ? (
-                  <div className="ts-error" role="alert">
+                  <div className={ui.error} role="alert">
                     {historyError}
                   </div>
                 ) : history === null ? (
-                  <div className="ts-empty">Chargement…</div>
+                  <div className={ui.empty}>Chargement…</div>
                 ) : history.length === 0 ? (
-                  <div className="ts-empty">
+                  <div className={ui.empty}>
                     Aucun changement enregistré sur cette période.
                   </div>
                 ) : (
-                  <ol className="ts-history-list">
+                  <ol className="m-0 grid list-none gap-2.5 p-0">
                     {history.map((item) => (
-                      <li key={item.id} className={`ts-history-${item.action}`}>
-                        <div className="ts-history-head">
+                      <li
+                        key={item.id}
+                        className={cn(
+                          "rounded-md border-0 border-l-3 border-solid bg-accent-soft px-3 py-2 text-[13px]",
+                          item.action === "delete"
+                            ? "border-danger"
+                            : "border-accent",
+                        )}
+                      >
+                        <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-ink">
                           <strong>{changeTitle(item)}</strong>
-                          <time dateTime={item.at}>
+                          <time
+                            className="text-xs text-muted tabular-nums"
+                            dateTime={item.at}
+                          >
                             {formatChangeTime(item.at)}
                           </time>
                         </div>
-                        <ul>
+                        <ul className="mx-0 mt-1 mb-0 pl-[18px] text-muted [overflow-wrap:anywhere]">
                           {describeChange(item).map((line) => (
                             <li key={line}>{line}</li>
                           ))}
@@ -855,11 +921,11 @@ export default function TimesheetPage() {
                 )}
               </div>
             )}
-          </section>
+          </Card>
         </div>
 
         {!loading && (byMonth.length > 0 || byUser.length > 0) && (
-          <div className="ts-stats">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(420px,100%),1fr))] items-start gap-3.5 le-640:grid-cols-[minmax(0,1fr)]">
             {byMonth.length > 0 && (
               <StatCard
                 title="Par mois"
@@ -894,6 +960,6 @@ export default function TimesheetPage() {
           </div>
         )}
       </div>
-    </div>
+    </Page>
   );
 }
