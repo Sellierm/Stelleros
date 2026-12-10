@@ -106,10 +106,7 @@ const select = cn(
 const iconBtn =
   "cursor-pointer rounded-lg border-0 bg-transparent px-1.5 py-1 font-[inherit] text-[13px] font-bold";
 const iconBtnDefault = cn(iconBtn, "text-ink hover:bg-accent-soft");
-const iconBtnDanger = cn(
-  iconBtn,
-  "text-danger hover:bg-[rgba(181,68,58,0.14)]",
-);
+const iconBtnDanger = cn(iconBtn, "text-danger hover:bg-danger/14");
 
 function errorMessage(error: unknown, fallback: string) {
   return (error instanceof Error && error.message) || fallback;
@@ -192,7 +189,7 @@ function HalfDayFields({
         {hasValue && (
           <button
             type="button"
-            className="h-[38px] shrink-0 cursor-pointer rounded-[10px] border-0 bg-accent-soft px-2.5 py-0 text-muted hover:bg-[rgba(181,68,58,0.12)] hover:text-danger"
+            className="h-[38px] shrink-0 cursor-pointer rounded-[10px] border-0 bg-accent-soft px-2.5 py-0 text-muted hover:bg-danger/12 hover:text-danger"
             title={`Vider ${label.toLowerCase()}`}
             onClick={() => {
               onChange(start, "");

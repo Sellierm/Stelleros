@@ -11,7 +11,7 @@ export const panelTitle = "m-0 text-[17px] tracking-[-0.02em] text-ink";
 export const subtitle = "text-xs text-muted";
 export const empty = "p-6 text-[13px] text-muted";
 export const error =
-  "rounded-[11px] bg-[rgba(181,68,58,0.1)] px-3 py-[9px] text-[13px] font-semibold text-danger";
+  "rounded-[11px] bg-danger/10 px-3 py-[9px] text-[13px] font-semibold text-danger";
 
 // ── Tableaux ────────────────────────────────────────────────────────────────
 // Sous 640 px, chaque ligne devient une carte : en-tête masqué, cellules
