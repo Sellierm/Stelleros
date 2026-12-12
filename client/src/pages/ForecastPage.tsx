@@ -401,9 +401,12 @@ export default function ForecastPage() {
 
   // Cleanup on unmount
   useEffect(() => {
+    // Toujours le même objet (seuls .line et .scale changent) : le garder
+    // dans l'effet donne les graphiques en place au moment du démontage.
+    const charts = chartInstances.current;
     return () => {
-      if (chartInstances.current.line) chartInstances.current.line.destroy();
-      if (chartInstances.current.scale) chartInstances.current.scale.destroy();
+      if (charts.line) charts.line.destroy();
+      if (charts.scale) charts.scale.destroy();
     };
   }, []);
 
