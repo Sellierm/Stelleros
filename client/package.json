@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
+    "lint": "node lint/node_modules/eslint/bin/eslint.js --max-warnings 0",
+    "lint:installer": "npm ci --prefix lint",
     "test": "vitest run",
     "preview": "vite preview"
   },

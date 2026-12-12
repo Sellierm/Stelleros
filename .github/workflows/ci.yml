@@ -76,10 +76,19 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: client/package-lock.json
+          cache-dependency-path: |
+            client/package-lock.json
+            client/lint/package-lock.json
 
       - name: Dépendances
         run: npm ci
+
+      # ESLint a ses propres dépendances dans client/lint/ (TypeScript 6 pour
+      # typescript-eslint, voir client/lint/eslint.config.js).
+      - name: Lint
+        run: |
+          npm run lint:installer
+          npm run lint
 
       - name: Tests
         run: npm test
