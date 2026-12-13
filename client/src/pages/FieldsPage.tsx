@@ -338,123 +338,6 @@ export default function FieldsPage() {
       .catch((err) => console.error("Error loading GPS dates:", err));
   }, []);
 
-  useEffect(() => {
-    if (!socket) return;
-    socket.on("getPlan", (src) => initGoogleMap(src));
-    return () => {
-      socket.off("getPlan");
-    };
-  }, [socket, mapsKey]);
-
-  // ── WebSocket : mise à jour temps réel des positions GPS ──────────────────
-  useEffect(() => {
-    console.log("year:", year, "current:", new Date().getFullYear());
-    const isCurrentYear = year === new Date().getFullYear();
-    const isToday = selectedDate === todayParis();
-    if (!socket) return;
-
-    if (!isCurrentYear || !isToday) return;
-
-    const handleLocationUpdate = (point: GpsPoint) => {
-      const map = mapInstanceRef.current;
-      if (!map) return;
-
-      const deviceId = String(point.device_id);
-      const lat = point.latitude;
-      const lng = point.longitude;
-      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-
-      // À 10 Hz, les points peuvent arriver dans le désordre : on ignore
-      // ceux plus anciens que le dernier affiché pour ce device.
-      const ts = Number(point.timestamp);
-      const lastTs = Number(gpsSignaturesRef.current[deviceId]?.split("|")[0]);
-      if (Number.isFinite(ts) && Number.isFinite(lastTs) && ts < lastTs) return;
-
-      const newPos = { lat, lng };
-
-      // Mettre à jour la signature pour éviter les re-rendus inutiles
-      gpsSignaturesRef.current[deviceId] =
-        String(point.timestamp) + "|" + lat + "|" + lng;
-
-      markerPositionsRef.current[deviceId] = newPos;
-
-      // Mettre à jour ou créer le marqueur
-      if (markerByDeviceRef.current[deviceId]) {
-        // Marqueur existant — juste déplacer
-        markerByDeviceRef.current[deviceId].position = newPos;
-
-        // Mettre à jour l'infoWindow si ouverte
-        if (
-          activeDeviceIdRef.current === deviceId &&
-          infoWindowByDeviceRef.current[deviceId]
-        ) {
-          infoWindowByDeviceRef.current[deviceId].setContent(
-            buildInfoWindowContent(deviceId, point),
-          );
-        }
-      } else {
-        // Nouveau marqueur
-        createMarker(map, deviceId, newPos, point);
-      }
-
-      // Ajouter le point à la polyligne existante
-      appendToPolyline(map, deviceId, newPos);
-
-      // Le panneau latéral est rafraîchi par l'intervalle ci-dessous : à
-      // 10 Hz (et en rafale au rattrapage), un rendu par point est inutile.
-      pendingGpsPositionsRef.current[deviceId] = point;
-    };
-
-    const flushGpsPositions = () => {
-      const pending = pendingGpsPositionsRef.current;
-      if (Object.keys(pending).length === 0) return;
-      pendingGpsPositionsRef.current = {};
-      setGpsPositions((prev) => ({ ...prev, ...pending }));
-    };
-
-    socket.on("location_update", handleLocationUpdate);
-    const flushInterval = setInterval(flushGpsPositions, GPS_PANEL_REFRESH_MS);
-    return () => {
-      socket.off("location_update", handleLocationUpdate);
-      clearInterval(flushInterval);
-      pendingGpsPositionsRef.current = {};
-    };
-  }, [socket, year, selectedDate]); // eslint-disable-line
-
-  useEffect(() => {
-    document.body.classList.add("body-overflow-hidden");
-    return () => document.body.classList.remove("body-overflow-hidden");
-  }, []);
-
-  const changeYear = (y: number) => {
-    setYear(y);
-    yearRef.current = y; // Update synchronously!
-    if (socket) socket.emit("askPlan", y);
-    const yearDates = availableDates.filter((date) => date.startsWith(`${y}-`));
-    const nextDate = yearDates.includes(selectedDateRef.current)
-      ? selectedDateRef.current
-      : yearDates[0] || "";
-    changeDate(nextDate);
-  };
-
-  const changeDate = (date: string) => {
-    setSelectedDate(date);
-    selectedDateRef.current = date;
-    cancelCoverage();
-    setCoverageResult(null);
-    setCoverageError("");
-  };
-
-  // Seul point de chargement de l'historique lors d'un changement de date.
-  useEffect(() => {
-    if (!selectedDate || !mapInstanceRef.current) return;
-    void loadPositionHistory(mapInstanceRef.current, selectedDate);
-  }, [selectedDate]);
-
-  useEffect(() => {
-    if (socket && mapsKey) socket.emit("askPlan", year);
-  }, [socket, mapsKey]); // eslint-disable-line
-
   const getTrailColor = (deviceId: string) => {
     const palette = [
       "#ff6b00",
@@ -745,6 +628,24 @@ export default function FieldsPage() {
     }
   };
 
+  const clearFieldSelection = () => {
+    setSelectedFieldIds([]);
+    setSelectedCrop(null);
+    setMapInfo(["", ""]);
+  };
+
+  // Met en avant des parcelles du plan (même rendu qu'un clic sur la carte) ;
+  // la première donne les infos affichées et la culture.
+  const selectFields = (fieldIds: number[]) => {
+    const field = planFieldsRef.current.find(
+      ({ index }) => index === fieldIds[0],
+    );
+    if (!field) return;
+    setMapInfo(fieldInfoLines(field));
+    setSelectedFieldIds(fieldIds);
+    setSelectedCrop(field.culture !== "N/A" ? field.culture : null);
+  };
+
   const initGoogleMap = (src: string | null) => {
     if (!mapsKey) return;
 
@@ -864,6 +765,127 @@ export default function FieldsPage() {
   };
 
   useEffect(() => {
+    if (!socket) return;
+    socket.on("getPlan", (src) => initGoogleMap(src));
+    return () => {
+      socket.off("getPlan");
+    };
+    // initGoogleMap ne lit que mapsKey (dans les dépendances) et des refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [socket, mapsKey]);
+
+  // ── WebSocket : mise à jour temps réel des positions GPS ──────────────────
+  useEffect(() => {
+    console.log("year:", year, "current:", new Date().getFullYear());
+    const isCurrentYear = year === new Date().getFullYear();
+    const isToday = selectedDate === todayParis();
+    if (!socket) return;
+
+    if (!isCurrentYear || !isToday) return;
+
+    const handleLocationUpdate = (point: GpsPoint) => {
+      const map = mapInstanceRef.current;
+      if (!map) return;
+
+      const deviceId = String(point.device_id);
+      const lat = point.latitude;
+      const lng = point.longitude;
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+      // À 10 Hz, les points peuvent arriver dans le désordre : on ignore
+      // ceux plus anciens que le dernier affiché pour ce device.
+      const ts = Number(point.timestamp);
+      const lastTs = Number(gpsSignaturesRef.current[deviceId]?.split("|")[0]);
+      if (Number.isFinite(ts) && Number.isFinite(lastTs) && ts < lastTs) return;
+
+      const newPos = { lat, lng };
+
+      // Mettre à jour la signature pour éviter les re-rendus inutiles
+      gpsSignaturesRef.current[deviceId] =
+        String(point.timestamp) + "|" + lat + "|" + lng;
+
+      markerPositionsRef.current[deviceId] = newPos;
+
+      // Mettre à jour ou créer le marqueur
+      if (markerByDeviceRef.current[deviceId]) {
+        // Marqueur existant — juste déplacer
+        markerByDeviceRef.current[deviceId].position = newPos;
+
+        // Mettre à jour l'infoWindow si ouverte
+        if (
+          activeDeviceIdRef.current === deviceId &&
+          infoWindowByDeviceRef.current[deviceId]
+        ) {
+          infoWindowByDeviceRef.current[deviceId].setContent(
+            buildInfoWindowContent(deviceId, point),
+          );
+        }
+      } else {
+        // Nouveau marqueur
+        createMarker(map, deviceId, newPos, point);
+      }
+
+      // Ajouter le point à la polyligne existante
+      appendToPolyline(map, deviceId, newPos);
+
+      // Le panneau latéral est rafraîchi par l'intervalle ci-dessous : à
+      // 10 Hz (et en rafale au rattrapage), un rendu par point est inutile.
+      pendingGpsPositionsRef.current[deviceId] = point;
+    };
+
+    const flushGpsPositions = () => {
+      const pending = pendingGpsPositionsRef.current;
+      if (Object.keys(pending).length === 0) return;
+      pendingGpsPositionsRef.current = {};
+      setGpsPositions((prev) => ({ ...prev, ...pending }));
+    };
+
+    socket.on("location_update", handleLocationUpdate);
+    const flushInterval = setInterval(flushGpsPositions, GPS_PANEL_REFRESH_MS);
+    return () => {
+      socket.off("location_update", handleLocationUpdate);
+      clearInterval(flushInterval);
+      pendingGpsPositionsRef.current = {};
+    };
+  }, [socket, year, selectedDate]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    document.body.classList.add("body-overflow-hidden");
+    return () => document.body.classList.remove("body-overflow-hidden");
+  }, []);
+
+  const changeYear = (y: number) => {
+    setYear(y);
+    yearRef.current = y; // Update synchronously!
+    if (socket) socket.emit("askPlan", y);
+    const yearDates = availableDates.filter((date) => date.startsWith(`${y}-`));
+    const nextDate = yearDates.includes(selectedDateRef.current)
+      ? selectedDateRef.current
+      : yearDates[0] || "";
+    changeDate(nextDate);
+  };
+
+  const changeDate = (date: string) => {
+    setSelectedDate(date);
+    selectedDateRef.current = date;
+    cancelCoverage();
+    setCoverageResult(null);
+    setCoverageError("");
+  };
+
+  // Seul point de chargement de l'historique lors d'un changement de date.
+  useEffect(() => {
+    if (!selectedDate || !mapInstanceRef.current) return;
+    void loadPositionHistory(mapInstanceRef.current, selectedDate);
+    // loadPositionHistory ne lit que des refs et des setters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedDate]);
+
+  useEffect(() => {
+    if (socket && mapsKey) socket.emit("askPlan", year);
+  }, [socket, mapsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
     return () => {
       if (gpsPollIntervalRef.current) clearInterval(gpsPollIntervalRef.current);
       gpsPolylinesRef.current.forEach((line) => line.setMap(null));
@@ -903,7 +925,7 @@ export default function FieldsPage() {
     setCalculatingCoverage(false);
   };
 
-  useEffect(() => cancelCoverage, []); // eslint-disable-line
+  useEffect(() => cancelCoverage, []);
 
   const calculateCoverage = () => {
     setCoverageError("");
@@ -953,24 +975,6 @@ export default function FieldsPage() {
       fieldPolygons: fieldPolygonsRef.current,
       tracks: tracksWithWidth,
     } satisfies CoverageWorkerRequest);
-  };
-
-  const clearFieldSelection = () => {
-    setSelectedFieldIds([]);
-    setSelectedCrop(null);
-    setMapInfo(["", ""]);
-  };
-
-  // Met en avant des parcelles du plan (même rendu qu'un clic sur la carte) ;
-  // la première donne les infos affichées et la culture.
-  const selectFields = (fieldIds: number[]) => {
-    const field = planFieldsRef.current.find(
-      ({ index }) => index === fieldIds[0],
-    );
-    if (!field) return;
-    setMapInfo(fieldInfoLines(field));
-    setSelectedFieldIds(fieldIds);
-    setSelectedCrop(field.culture !== "N/A" ? field.culture : null);
   };
 
   // Clic sur une ligne du détail de couverture : met la parcelle en avant et

@@ -131,6 +131,18 @@ DATABASE_URL=mysql://root:test@127.0.0.1:33306/farm cargo test -- --include-igno
 
 The CI runs them on every pull request.
 
+Run the client checks with:
+
+```bash
+cd client
+npm run lint:installer   # once, then after a change to lint/package-lock.json
+npm run lint && npm test && npm run typecheck
+```
+
+ESLint lives in `client/lint/`, with its own `package.json`: typescript-eslint
+does not support TypeScript 7 yet, so that folder installs TypeScript 6.0 for
+ESLint only. Type checking still uses TypeScript 7 (`tsc -b`).
+
 ## Authentication and database migration
 
 The Rust API implements the Better Auth endpoints used by the client

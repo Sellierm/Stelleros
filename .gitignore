@@ -28,6 +28,9 @@ Thumbs.db
 
 server/modules/mapModule.js
 package-lock.json
+# Lockfiles du client, eux, versionnés (npm ci en CI et dans l'image)
+!client/package-lock.json
+!client/lint/package-lock.json
 
 .claude/
 

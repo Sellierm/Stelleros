@@ -554,7 +554,7 @@ export default function SencropPage() {
       emitW();
       emitWeatherSummary();
     }
-  }, [socket]); // eslint-disable-line
+  }, [socket]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Cleanup charts on unmount
   useEffect(() => {

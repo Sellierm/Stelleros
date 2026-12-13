@@ -715,7 +715,7 @@ export default function PhytoPage() {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-    } catch (error) {
+    } catch {
       setAlertContext({
         type: "error",
         title: "Erreur export",
@@ -745,7 +745,7 @@ export default function PhytoPage() {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-    } catch (error) {
+    } catch {
       setAlertContext({
         type: "error",
         title: "Erreur export",
